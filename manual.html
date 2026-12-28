@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Xeros Docking OS — Visual Operations Manual & Training Guide</title>
+  <style>
+    :root {
+      --bg: #edf2f6;
+      --surface: rgba(255, 255, 255, 0.84);
+      --surface-solid: #ffffff;
+      --surface-alt: #f3f7fa;
+      --border: rgba(15, 35, 52, 0.14);
+      --rim: rgba(14, 140, 184, 0.42);
+      --text: #0c1926;
+      --muted: #4b6073;
+      --primary: #0a6c8a;
+      --primary-soft: rgba(10, 108, 138, 0.12);
+      --ok: #0f7648;
+      --ok-bg: rgba(15, 118, 72, 0.12);
+      --warn: #a15207;
+      --warn-bg: rgba(180, 83, 9, 0.13);
+      --danger: #b91c1c;
+      --danger-bg: rgba(185, 28, 28, 0.12);
+      --shadow: 0 12px 28px -12px rgba(12, 28, 44, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #070c14;
+      --surface: rgba(15, 23, 36, 0.84);
+      --surface-solid: #0f1724;
+      --surface-alt: #132033;
+      --border: rgba(148, 197, 238, 0.18);
+      --rim: rgba(56, 189, 248, 0.46);
+      --text: #f0f5fa;
+      --muted: #97aec4;
+      --primary: #38bdf8;
+      --primary-soft: rgba(56, 189, 248, 0.16);
+      --ok: #34d399;
+      --ok-bg: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.14);
+      --danger: #f87171;
+      --danger-bg: rgba(248, 113, 113, 0.16);
+      --shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background:
+        radial-gradient(50% 45% at 10% 10%, rgba(14, 165, 233, 0.14), transparent 65%),
+        radial-gradient(45% 45% at 90% 15%, rgba(13, 148, 136, 0.10), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface);
+      backdrop-filter: blur(12px) saturate(175%);
+      -webkit-backdrop-filter: blur(12px) saturate(175%);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, #0d89b0, #07536b);
+      color: #fff; display: grid; place-items: center;
+      font-weight: 800; font-size: 14px; border: 1.5px solid rgba(255,255,255,0.6);
+    }
+    .brand-title { font-size: 15px; font-weight: 800; letter-spacing: 0.35px; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); }
+
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      font-family: var(--font); font-size: 12px; font-weight: 700;
+      padding: 6px 13px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface-solid);
+      color: var(--text); cursor: pointer; transition: all 0.16s ease;
+    }
+    .btn:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(135deg, #0d89b0, #085f7c); color: #fff; border-color: transparent; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 20px 64px; }
+
+    .role-bar {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px;
+      padding: 10px; border-radius: 14px; background: var(--surface);
+      border: 1px solid var(--border); box-shadow: var(--shadow);
+    }
+    .role-pill {
+      border: 1px solid var(--border); background: var(--surface-alt);
+      color: var(--muted); border-radius: 999px; padding: 5px 12px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .role-pill.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+    .hero {
+      background: var(--surface); border: 1px solid var(--rim);
+      border-radius: 18px; padding: 22px 24px; margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.3px; }
+    .hero p { margin: 0; color: var(--muted); max-width: 820px; }
+
+    .chapter {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px 22px; margin-bottom: 18px;
+      box-shadow: var(--shadow); page-break-inside: avoid;
+    }
+    .chapter.hidden-role { display: none !important; }
+    .chapter-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--border);
+      padding-bottom: 10px; margin-bottom: 14px;
+    }
+    .chapter-head h2 { margin: 0; font-size: 17.5px; color: var(--primary); }
+    .chapter-tag {
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.5px; padding: 3px 10px; border-radius: 999px;
+      background: var(--primary-soft); color: var(--primary); border: 1px solid var(--rim);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin: 12px 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 12px 0; }
+
+    .card {
+      background: var(--surface-solid); border: 1px solid var(--border);
+      border-radius: 12px; padding: 13px 14px;
+    }
+    .card h3, .card h4 { margin: 0 0 6px; font-size: 14px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 12px; background: var(--surface-solid); border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+    th { background: var(--surface-alt); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.35px; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12.5px; vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    .mono { font-family: var(--mono); font-size: 11.5px; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); background: var(--surface-alt); }
+    .b-ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(16,185,129,0.35); }
+    .b-warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(245,158,11,0.4); }
+    .b-danger { background: var(--danger-bg); color: var(--danger); border-color: rgba(239,68,68,0.4); }
+    .b-prim { background: var(--primary-soft); color: var(--primary); border-color: var(--rim); }
+
+    .callout-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 21px; height: 21px; border-radius: 50%;
+      background: #dc2626; color: #fff; font-weight: 800; font-size: 11px;
+      margin-right: 6px; flex-shrink: 0;
+    }
+
+    .shot-frame {
+      position: relative; border: 1.5px solid var(--rim); border-radius: 12px;
+      overflow: hidden; background: var(--surface-alt); margin: 12px 0;
+    }
+    .shot-frame img { width: 100%; height: auto; display: block; }
+    .shot-caption {
+      padding: 7px 12px; font-size: 11.5px; font-weight: 700; color: var(--muted);
+      background: var(--surface-solid); border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    }
+
+    /* Live CSS/SVG Workflow Animations (Work 100% Offline) */
+    .anim-stage {
+      border: 1px solid var(--rim); border-radius: 12px; background: var(--surface-solid);
+      padding: 10px; margin: 12px 0; overflow: hidden;
+    }
+    .anim-stage svg { width: 100%; height: auto; display: block; border-radius: 8px; }
+    .anim-title { font-size: 11.5px; font-weight: 800; color: var(--primary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px; }
+
+    @keyframes pulseRing {
+      0%, 100% { r: 10; opacity: 0.95; stroke-width: 2.2; }
+      50% { r: 17; opacity: 0.25; stroke-width: 1; }
+    }
+    @keyframes cursorStepScope {
+      0%, 15% { transform: translate(85px, 68px); }
+      30%, 48% { transform: translate(240px, 68px); }
+      62%, 80% { transform: translate(395px, 68px); }
+      90%, 100% { transform: translate(550px, 68px); }
+    }
+    @keyframes cursorStepYard {
+      0%, 30% { transform: translate(225px, 108px); }
+      45%, 70% { transform: translate(405px, 108px); }
+      82%, 100% { transform: translate(195px, 165px); }
+    }
+    @keyframes cursorStepGate {
+      0%, 32% { transform: translate(155px, 78px); }
+      48%, 74% { transform: translate(375px, 78px); }
+      86%, 100% { transform: translate(575px, 78px); }
+    }
+    @keyframes flowDash {
+      to { stroke-dashoffset: -28; }
+    }
+    .svg-pulse { animation: pulseRing 1.7s ease-in-out infinite; }
+    .svg-flow { stroke-dasharray: 6 4; animation: flowDash 1.2s linear infinite; }
+    .cur-scope { animation: cursorStepScope 6.4s ease-in-out infinite; }
+    .cur-yard { animation: cursorStepYard 6.4s ease-in-out infinite; }
+    .cur-gate { animation: cursorStepGate 6.4s ease-in-out infinite; }
+
+    .snippet-box {
+      position: relative; background: #0c1624; color: #e2ecf5;
+      border-radius: 10px; padding: 12px 14px; font-family: var(--mono);
+      font-size: 11.5px; overflow-x: auto; white-space: pre; margin: 8px 0;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .copy-btn {
+      position: absolute; top: 8px; right: 8px;
+      background: rgba(56, 189, 248, 0.2); color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 999px;
+      padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+
+    .dark-showcase {
+      background: linear-gradient(145deg, #050a11, #0c1726);
+      color: #f0f5fa; border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px; padding: 20px; margin-top: 12px;
+    }
+    .dark-showcase .ds-glass {
+      background: rgba(15, 25, 42, 0.72); border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 12px; padding: 12px; color: #e2ecf5;
+    }
+
+    .toc-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .toc-links a {
+      text-decoration: none; font-size: 12px; font-weight: 700; color: var(--primary);
+      background: var(--primary-soft); padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--rim);
+    }
+
+    @media print {
+      body { background: #fff !important; color: #000 !important; font-size: 11.5px; }
+      .topbar, .role-bar, .no-print { display: none !important; }
+      .wrap { max-width: none; padding: 0; }
+      .chapter, .hero { box-shadow: none !important; border: 1px solid #cbd5e1 !important; background: #fff !important; page-break-after: always; }
+      .chapter:last-of-type { page-break-after: auto; }
+      .svg-pulse, .svg-flow, .cur-scope, .cur-yard, .cur-gate { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-dot">X</div>
+      <div>
+        <div class="brand-title">XEROS DOCKING OS — OPERATIONS MANUAL</div>
+        <div class="brand-sub">Visual Button Guide, Locked-Gate Reference, Role Chapters & Worked Dataset Examples</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="themeBtn" type="button">Dark Preview</button>
+      <button class="btn btn-primary" type="button" onclick="window.print()">Print / Save PDF</button>
+      <button class="btn" type="button" onclick="window.location.href='Index.html'">Back to App</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="role-bar no-print" id="roleFilterBar">
+      <span style="font-size:12px;font-weight:800;align-self:center;margin-right:4px;">Filter Role Chapter:</span>
+      <button class="role-pill active" data-role="ALL" type="button">Master Manual (All Roles)</button>
+      <button class="role-pill" data-role="cpe" type="button">Project Engineer</button>
+      <button class="role-pill" data-role="master" type="button">Master & Ship Staff</button>
+      <button class="role-pill" data-role="supt" type="button">Superintendent</button>
+      <button class="role-pill" data-role="proc" type="button">Procurement & Finance</button>
+      <button class="role-pill" data-role="yard" type="button">Shipyard / Contractor</button>
+      <button class="role-pill" data-role="survey" type="button">Surveyor / Witness</button>
+      <button class="role-pill" data-role="admin" type="button">Admin & Auditor</button>
+    </div>
+
+    <section class="hero">
+      <h1>Xeros Docking OS — Master Operations & Troubleshooting Manual</h1>
+      <p>Complete step-by-step operating manual covering every action button, warning banner, prerequisite gate, role boundary, offline .exe/.apk sync telemetry, regional compliance check, and worked maritime dataset example. Filter by role above to print or hand a standalone chapter to a Shipyard, Surveyor, or Finance controller.</p>
+      <div class="toc-links no-print">
+        <a href="#ch1">1. Access, Roles & Sync Pill</a>
+        <a href="#ch2">2. Locked-Gate Reference</a>
+        <a href="#ch3">3. Overview & Tactical Map</a>
+        <a href="#ch4">4. Vessels & Fitment</a>
+        <a href="#ch5">5. Scope, Specs & Library</a>
+        <a href="#ch6">6. Yard Comparison & Invoices</a>
+        <a href="#ch7">7. Execution & Regional Certs</a>
+        <a href="#ch8">8. Vault, Letterhead & Export</a>
+        <a href="#ch9">9. DB Connect & Import Data</a>
+        <a href="#ch10">10. Role Chapters & Dark Showcase</a>
+      </div>
+    </section>
+
+    <!-- CHAPTER 1 -->
+    <section class="chapter" id="ch1" data-roles="ALL,cpe,master,supt,proc,yard,survey,admin">
+      <div class="chapter-head">
+        <h2>Chapter 1 — Login Gate, Role Isolation & Topbar Telemetry</h2>
+        <span class="chapter-tag">Foundation · All Roles</span>
+      </div>
+      <p>Before signing in, all navigation bars, project selectors, and operational screens remain hidden. Signing in resolves your assigned role and automatically enforces visibility across routes, columns, buttons, and exports.</p>
+
+      <div class="shot-frame" data-shot="01-overview.png">
+        <img src="manual-assets/01-overview.png" alt="Overview Screen with Highlighted Controls" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+        <div style="display:none;padding:16px;text-align:center;">
+          <svg viewBox="0 0 760 150" style="max-width:740px;width:100%;">
+            <rect x="4" y="4" width="752" height="142" rx="12" fill="#f8fbfd" stroke="#0a6c8a" stroke-width="1.5"/>
+            <rect x="16" y="16" width="728" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+            <rect x="26" y="25" width="70" height="26" rx="13" fill="#e6f4f8" stroke="#0a6c8a"/>
+            <text x="61" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#0a6c8a">☰ Menu</text>
+            <circle cx="94" cy="24" r="9" fill="#dc2626"/><text x="94" y="28" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">1</text>
+
+            <rect x="180" y="25" width="130" height="26" rx="13" fill="#ffffff" stroke="#94a3b8"/>
+            <text x="245" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0c1926">DD-2026-HORIZON ▾</text>
+            <circle cx="308" cy="24" r="9" fill="#dc2626"/><text x="308" y="28" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">2</text>
+
+            <rect x="330" y="25" width="150" height="26" rx="13" fill="#ecfdf5" stroke="#10b981"/>
+            <circle cx="344" cy="38" r="4" fill="#10b981"/>
+            <text x="412" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065f46">Local Mode · Ready</text>
+            <circle cx="478" cy="24" r="9" fill="#dc2626"/><text x="478" y="28" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">3</text>
+
+            <rect x="498" y="25" width="60" height="26" rx="13" fill="#ffffff" stroke="#94a3b8"/>
+            <text x="528" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0c1926">Undo</text>
+            <circle cx="556" cy="24" r="9" fill="#dc2626"/><text x="556" y="28" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">4</text>
+
+            <rect x="574" y="25" width="70" height="26" rx="13" fill="#ffffff" stroke="#94a3b8"/>
+            <text x="609" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0c1926">Manual</text>
+            <circle cx="642" cy="24" r="9" fill="#dc2626"/><text x="642" y="28" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">5</text>
+
+            <rect x="656" y="25" width="76" height="26" rx="13" fill="#0a6c8a"/>
+            <text x="694" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">DB / Import</text>
+            <circle cx="730" cy="24" r="9" fill="#dc2626"/><text x="730" y="28" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">6</text>
+
+            <text x="22" y="90" font-size="11.5" font-weight="700" fill="#0c1926">Callout Legend:</text>
+            <text x="22" y="110" font-size="11" fill="#334155">[1] Collapsible Sidebar · [2] Liquid-Glass Project Selector · [3] Live Offline/Online Sync Pill</text>
+            <text x="22" y="128" font-size="11" fill="#334155">[4] 35-Step Undo Stack · [5] Offline Manual Viewer · [6] Guided Database & Importer (CPE / Owner only)</text>
+          </svg>
+        </div>
+        <div class="shot-caption"><span>Figure 1 — Topbar Controls & Navigation Callouts</span><span>Run <code>node build-manual-pdf.mjs</code> to embed live Chromium PNG captures</span></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Live Offline / Online Sync Pill States</h3>
+          <table>
+            <thead><tr><th>Indicator</th><th>Meaning & Behavior</th></tr></thead>
+            <tbody>
+              <tr><td><span class="badge b-prim">Local Mode · Ready</span></td><td>Internet available, local IndexedDB & localStorage active, no remote DB URL set.</td></tr>
+              <tr><td><span class="badge b-warn">Offline Mode · Local Vault</span></td><td>Zero internet (.exe / .apk offline mode). All edits queue safely until reconnected.</td></tr>
+              <tr><td><span class="badge b-prim">Syncing to DB...</span></td><td>Actively pushing queued records or pulling fresh records from configured REST/Supabase/Sheets DB.</td></tr>
+              <tr><td><span class="badge b-ok">Online · DB Synced (HH:MM)</span></td><td>New data successfully saved to the online database; timestamp confirms last sync.</td></tr>
+              <tr><td><span class="badge b-danger">Sync Attention (N)</span></td><td>Conflict detected. Click pill to open Conflict Resolver and click <strong>Keep Local</strong>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Built-In Seed Accounts (Demo & Testing)</h3>
+          <table>
+            <thead><tr><th>Login ID</th><th>Password</th><th>Role & Scope</th></tr></thead>
+            <tbody>
+              <tr><td class="mono"><strong>owner.xeros</strong></td><td class="mono">Owner#2026</td><td>Owner Master (All 7 roles + Clear Sync)</td></tr>
+              <tr><td class="mono">cpe.user</td><td class="mono">Cpe#2026</td><td>Customer project engineer (No budgets)</td></tr>
+              <tr><td class="mono">master.ship</td><td class="mono">Master#2026</td><td>Master and ship staff</td></tr>
+              <tr><td class="mono">supt.dock</td><td class="mono">Supt#2026</td><td>Superintendent (Limit: 1,000,000)</td></tr>
+              <tr><td class="mono">proc.fin</td><td class="mono">Proc#2026</td><td>Procurement & finance (Limit: 5,000,000)</td></tr>
+              <tr><td class="mono">yard.exec</td><td class="mono">Yard#2026</td><td>Shipyard (Org: Drydock World Yard A)</td></tr>
+              <tr><td class="mono">survey.cls</td><td class="mono">Survey#2026</td><td>Surveyor or witness</td></tr>
+              <tr><td class="mono">admin.aud</td><td class="mono">Audit#2026</td><td>Admin & auditor (Read-Only ops)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 2: MASTER LOCKED-GATE REFERENCE -->
+    <section class="chapter" id="ch2" data-roles="ALL,cpe,master,supt,proc,yard,survey,admin">
+      <div class="chapter-head">
+        <h2>Chapter 2 — Master Prerequisite & Locked-Gate Map ("Why Can't I Click This?")</h2>
+        <span class="chapter-tag">Governance & Safety Blocks</span>
+      </div>
+      <p>Xeros Docking OS prevents commercial leakage, unsafe dry-dock execution, and broken audit trails by automatically disabling or blocking actions until upstream procedures are completed.</p>
+      <table>
+        <thead><tr><th>Action / Button</th><th>Blocked / Disabled Until...</th><th>Warning / System Behavior</th></tr></thead>
+        <tbody>
+          <tr><td><strong>All + Add / Log / Create</strong> buttons & Template <strong>Copy to Event</strong></td><td>At least 1 <strong>Active Docking Event</strong> exists in the workspace.</td><td>Buttons disabled or red banner prompts <em>+ New Docking Event</em> / <em>Load Demo Data</em>.</td></tr>
+          <tr><td><strong>Merge</strong> (Nomination)</td><td>At least 1 <strong>Job Specification</strong> exists in the active event.</td><td>Disabled until a target job exists to merge into.</td></tr>
+          <tr><td><strong>Defer</strong> (Nomination)</td><td><strong>Responsible Owner</strong>, <strong>Review Date</strong>, and <strong>Reason</strong> are all filled.</td><td>Blocks save with validation error banner.</td></tr>
+          <tr><td><strong>Advance</strong> Scope (<code>Technical Review → Approved</code>)</td><td>Active role is <strong>Superintendent</strong> (<code>canApproveTechnical</code>).</td><td>Error banner: <em>Switch Role to Superintendent to approve Technical Review.</em></td></tr>
+          <tr><td><strong>Advance</strong> Scope (on <code>Issued</code> job)</td><td>Permanently locked once <code>Issued</code>.</td><td>Disabled (<code>Issued ✓</code>). Click <strong>New Rev</strong> to freeze a new auditable revision.</td></tr>
+          <tr><td><strong>Award Yard</strong> (Tenders & Matrix)</td><td>Bid is <strong>Complete</strong> (zero blank lines), role has <code>canApproveCommercial</code>, AND total ≤ Mandate Limit.</td><td>Disabled on provisional/incomplete bids; mandate ceiling warning if exceeded.</td></tr>
+          <tr><td><strong>Advance / Approve</strong> Variation Order</td><td>Role has <code>canApproveCommercial</code> AND revised commitment stays within Mandate Limit.</td><td>Blocked with escalation alert when over mandate limit.</td></tr>
+          <tr><td><strong>Edit Delta</strong> on Approved/Instructed VO</td><td>Editable, <strong>but changing Cost or Days invalidates approval</strong>.</td><td>Auto-resets status back to <code>Reviewed</code> with red warning banner.</td></tr>
+          <tr><td><strong>Approve Payment</strong> (Invoices)</td><td><strong>Variance = 0.00</strong> (<code>Net − Allocated − Disputed = 0</code>), role has <code>canApproveCommercial</code>, within Mandate.</td><td>Disabled while red variance badge is non-zero.</td></tr>
+          <tr><td><strong>Save Activity</strong> (Schedule)</td><td>Predecessor link creates <strong>no circular dependency</strong>.</td><td>Rejected with circular dependency alert.</td></tr>
+          <tr><td>Move Job to <strong>Released / Reported Complete</strong> or click <strong>Accept Work</strong></td><td>Zero <strong>Expired / Withdrawn</strong> permits or regional certs affecting event/job.</td><td>Red <code>Readiness Suspended</code> badge; <strong>Accept Work</strong> disabled until renewed via <strong>Renew</strong>.</td></tr>
+          <tr><td><strong>Accept Work</strong> (<code>Owner Accepted</code>)</td><td>Latest <strong>Inspection / Test</strong> attempt is not <code>Failed</code>.</td><td>Failed test auto-moves job to <code>In Progress (Rework)</code> until passing retest logged.</td></tr>
+          <tr><td><strong>Export PMS CSV</strong></td><td>At least 1 job is <code>Owner Accepted</code> AND clear of open punch items.</td><td>Blocked with red explanation banner.</td></tr>
+          <tr><td><strong>Clear Sync History</strong></td><td>Signed in strictly as <strong>Owner Master</strong> + confirms double-check warning.</td><td>Hidden/denied for all other roles.</td></tr>
+          <tr><td><strong>Commercial Columns & Invoices</strong></td><td>Role has <code>canViewBudgetsAndCompetingBids</code> (Supt, Proc/Fin, Admin).</td><td>Stripped from tables, Letterhead amounts, and all Export Hub formats.</td></tr>
+          <tr><td><strong>Competing Bids & Private Clarifications</strong></td><td>Shipyard role sees only records matching its own <code>orgId</code> or <code>All Yards</code>.</td><td>Rival yard rows automatically removed from DOM.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CHAPTER 3: OVERVIEW & TACTICAL MAP -->
+    <section class="chapter" id="ch3" data-roles="ALL,cpe,master,supt,proc,yard,survey,admin">
+      <div class="chapter-head">
+        <h2>Chapter 3 — Overview, Dual-Layer Tactical Map & Role Process Desk</h2>
+        <span class="chapter-tag">Live Command Center</span>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>KPI Cards & Blockers Table</h3>
+          <p class="muted">Every KPI card is a live deep-link. Clicking <strong>Active Repair Jobs</strong> jumps to Execution; clicking <strong>Revised Commitment</strong> (visible only to commercial roles) jumps to Tenders; clicking <strong>Blockers</strong> rows opens that job's 7-tab Workspace directly.</p>
+          <p><span class="callout-num">1</span><strong>Load Demo Data:</strong> Seeds 4 vessels, 3 multi-region events, 3 competing yard bids, 6 Kanban jobs, 5 VOs, 3 invoices, Vault files, Work Library templates, and 5 map pins.</p>
+          <p><span class="callout-num">2</span><strong>Role Process Desk:</strong> Right-hand checklist adapts dynamically to your active role, counting open items and jumping to each workflow step in one tap.</p>
+        </div>
+        <div class="card">
+          <h3>Online Satellite vs. Offline Vector Map</h3>
+          <p class="muted">When online, Xeros loads Leaflet + Esri World Imagery. When offline (sea/yard/.exe/.apk) or when you click <strong>Offline Vector</strong>, it switches instantaneously to a zero-network interactive SVG Maritime Vector Chart with pan, zoom, and shipping chokepoints (Suez, Hormuz, Malacca, Gibraltar, Panama).</p>
+          <p><span class="callout-num">3</span><strong>+ Pin:</strong> Saves coordinates to your workspace and auto-detects the regional certificate jurisdiction (e.g., Dubai → <code>UAE / Middle East</code>, Tuas → <code>Singapore</code>, Cochin → <code>India</code>).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 4: VESSELS & HISTORICAL FITMENT -->
+    <section class="chapter" id="ch4" data-roles="ALL,cpe,master,supt,survey,admin">
+      <div class="chapter-head">
+        <h2>Chapter 4 — Vessels, Dock Slots & Historical Fitment Intelligence</h2>
+        <span class="chapter-tag">Naval Fitment · Repeat Vessel</span>
+      </div>
+      <div class="shot-frame" data-shot="02-vessels-fitment.png">
+        <img src="manual-assets/02-vessels-fitment.png" alt="Vessels and Historical Fitment Screen" onerror="this.style.display='none';" />
+        <div class="shot-caption"><span>Figure 2 — Historical Fitment, Clearance Margins & Repeat-Vessel Cloning</span><span>Vessels & Dock Slots Tab</span></div>
+      </div>
+      <h3>Worked Dataset Example — Fitment & Sister-Ship Intelligence</h3>
+      <table>
+        <thead><tr><th>Vessel</th><th>Dimensions (LOA × Beam × Draft)</th><th>Target / Historical Berth</th><th>System Fitment Calculation & Action</th></tr></thead>
+        <tbody>
+          <tr><td><strong>MT VALAD HORIZON</strong> (IMO 9842110)</td><td class="mono">183.0m × 32.2m × 11.4m</td><td>Graving Dock 2 (240 × 40 × 12.5m)</td><td><span class="badge b-ok">Fits Dock</span> Clearances: <code>+57m LOA</code>, <code>+7.8m Beam</code>, <code>+1.1m Draft</code>. Matches prior <code>DD-2024-HORIZON</code> (Keppel Tuas, 1d slip, 8.04% VO overrun) with 1-click <strong>Clone 2 Prior Jobs</strong>.</td></tr>
+          <tr><td><strong>MT VALAD MERIDIAN</strong> (IMO 9842122)</td><td class="mono">185.0m × 32.2m × 11.5m</td><td>Sister-Ship Lookup</td><td>Automatically surfaced under <strong>Similar-Dimension Dockings</strong> (±12% LOA/Beam envelope) so planners reuse verified berths.</td></tr>
+          <tr><td><strong>MT ARABIAN GULF</strong> (IMO 9688421)</td><td class="mono">248.0m × 44.0m × 14.2m</td><td>Graving Dock 2 (240 × 40 × 12.5m)</td><td><span class="badge b-danger">Fitment Exceeded</span> Warns LOA exceeds by 8m, Beam by 4m, Draft by 1.7m.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CHAPTER 5: SCOPE, SPECS & WORK LIBRARY -->
+    <section class="chapter" id="ch5" data-roles="ALL,cpe,master,supt,proc,yard,survey,admin">
+      <div class="chapter-head">
+        <h2>Chapter 5 — Scope Triage, Frozen Revisions & Work Library</h2>
+        <span class="chapter-tag">Specification Lifecycle</span>
+      </div>
+      <div class="anim-stage">
+        <div class="anim-title">Live Animated Flow — Nomination to Issued Revision & Frozen Snapshot</div>
+        <svg viewBox="0 0 680 120">
+          <rect width="680" height="120" rx="10" fill="#f1f7fb"/>
+          <line x1="120" y1="60" x2="210" y2="60" stroke="#0a6c8a" stroke-width="2.5" class="svg-flow"/>
+          <line x1="275" y1="60" x2="365" y2="60" stroke="#0a6c8a" stroke-width="2.5" class="svg-flow"/>
+          <line x1="430" y1="60" x2="520" y2="60" stroke="#0f7648" stroke-width="2.5" class="svg-flow"/>
+
+          <rect x="20" y="32" width="110" height="56" rx="10" fill="#ffffff" stroke="#0a6c8a" stroke-width="1.5"/>
+          <text x="75" y="55" text-anchor="middle" font-size="11" font-weight="800" fill="#0c1926">1. Nomination</text>
+          <text x="75" y="72" text-anchor="middle" font-size="9.5" fill="#4b6073">BV-14 → Include</text>
+
+          <rect x="175" y="32" width="115" height="56" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+          <text x="232" y="55" text-anchor="middle" font-size="11" font-weight="800" fill="#a15207">2. Tech Review</text>
+          <text x="232" y="72" text-anchor="middle" font-size="9.5" fill="#4b6073">J-042 Draft → Rev</text>
+
+          <rect x="335" y="32" width="115" height="56" rx="10" fill="#ffffff" stroke="#0a6c8a" stroke-width="1.5"/>
+          <text x="392" y="55" text-anchor="middle" font-size="11" font-weight="800" fill="#0a6c8a">3. Approved</text>
+          <text x="392" y="72" text-anchor="middle" font-size="9.5" fill="#4b6073">Supt Gate Only</text>
+
+          <rect x="495" y="32" width="145" height="56" rx="10" fill="#ecfdf5" stroke="#0f7648" stroke-width="1.8"/>
+          <text x="567" y="55" text-anchor="middle" font-size="11" font-weight="800" fill="#0f7648">4. Issued ✓ (Locked)</text>
+          <text x="567" y="72" text-anchor="middle" font-size="9.5" fill="#065f46">Use "New Rev" to edit</text>
+
+          <g class="cur-scope">
+            <circle cx="0" cy="0" r="10" fill="none" stroke="#dc2626" class="svg-pulse"/>
+            <polygon points="0,0 0,16 5,12 9,19 12,17 8,10 14,10" fill="#0c1926" stroke="#fff" stroke-width="1"/>
+          </g>
+        </svg>
+      </div>
+      <div class="shot-frame" data-shot="03-scope.png">
+        <img src="manual-assets/03-scope.png" alt="Scope and Job Specifications" onerror="this.style.display='none';" />
+        <div class="shot-caption"><span>Figure 3 — Nominations, Job Specifications, Vault Attachments & Work Library</span><span>Scope & Job Specs Tab</span></div>
+      </div>
+      <p><strong>Worked Example (Demo Data):</strong> Defect <code>BV-14</code> (<code>PMS-WO-4410</code>) is promoted to <code>J-042 Rev 2</code>; <code>SW-COOL</code> is <strong>Merged</strong> into <code>J-043</code>; <code>AC-CHIL2</code> is <strong>Deferred</strong> to Chief Engineer (review <code>2027-03-15</code>); <code>GYRO-2</code> is <strong>Rejected</strong>. Click any Job # (e.g., <code>J-042</code>) to open its <strong>7-Tab Workspace</strong> (Overview, Scope, Pricing, Schedule, Changes, Evidence, History).</p>
+    </section>
+
+    <!-- CHAPTER 6: YARD COMPARISON MATRIX & INVOICES -->
+    <section class="chapter" id="ch6" data-roles="ALL,supt,proc,yard,admin">
+      <div class="chapter-head">
+        <h2>Chapter 6 — Side-by-Side Yard Comparison Matrix, VOs & Invoice Reconciliation</h2>
+        <span class="chapter-tag">Commercial Control · RBAC Protected</span>
+      </div>
+      <div class="anim-stage">
+        <div class="anim-title">Live Animated Flow — Why Cheaper Base Bid Loses on True Landed Cost</div>
+        <svg viewBox="0 0 680 190">
+          <rect width="680" height="190" rx="10" fill="#f1f7fb"/>
+          <rect x="24" y="18" width="195" height="154" rx="12" fill="#ecfdf5" stroke="#0f7648" stroke-width="2"/>
+          <text x="121" y="42" text-anchor="middle" font-size="12" font-weight="800" fill="#0f7648">Drydock World Yard A</text>
+          <text x="121" y="64" text-anchor="middle" font-size="10.5" fill="#0c1926">Base: $100,000 + Staging $0</text>
+          <text x="121" y="84" text-anchor="middle" font-size="10.5" fill="#0c1926">Off-Hire: 15d × $18.5k = $277.5k</text>
+          <text x="121" y="104" text-anchor="middle" font-size="10.5" fill="#0c1926">Steaming: $14,000 (1d)</text>
+          <text x="121" y="128" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f7648">LANDED: $391,500 ★</text>
+          <rect x="64" y="140" width="114" height="22" rx="11" fill="#0f7648"/>
+          <text x="121" y="155" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">Award Yard ✓</text>
+
+          <rect x="242" y="18" width="195" height="154" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+          <text x="339" y="42" text-anchor="middle" font-size="12" font-weight="800" fill="#0c1926">Harbor Repair Yard B</text>
+          <text x="339" y="64" text-anchor="middle" font-size="10.5" fill="#0c1926">Base: $92,000 (Lowest Base)</text>
+          <text x="339" y="84" text-anchor="middle" font-size="10.5" fill="#b91c1c">+ Excluded Staging: $8,500</text>
+          <text x="339" y="104" text-anchor="middle" font-size="10.5" fill="#b91c1c">Off-Hire: 18d ($333k) + Steam $22k</text>
+          <text x="339" y="128" text-anchor="middle" font-size="12.5" font-weight="800" fill="#b91c1c">LANDED: $455,500 (+$64k)</text>
+          <text x="339" y="154" text-anchor="middle" font-size="10" fill="#4b6073">Loses despite cheaper base</text>
+
+          <rect x="460" y="18" width="195" height="154" rx="12" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+          <text x="557" y="42" text-anchor="middle" font-size="12" font-weight="800" fill="#b91c1c">Gulf Marine Yard C</text>
+          <text x="557" y="64" text-anchor="middle" font-size="10.5" fill="#0c1926">Base: $88,000 (Blank J-044)</text>
+          <text x="557" y="88" text-anchor="middle" font-size="10.5" fill="#b91c1c">Marked PROVISIONAL</text>
+          <rect x="492" y="140" width="130" height="22" rx="11" fill="#fca5a5"/>
+          <text x="557" y="155" text-anchor="middle" font-size="10" font-weight="800" fill="#7f1d1d">Blocked (Incomplete)</text>
+
+          <g class="cur-yard">
+            <circle cx="0" cy="0" r="10" fill="none" stroke="#0a6c8a" class="svg-pulse"/>
+            <polygon points="0,0 0,16 5,12 9,19 12,17 8,10 14,10" fill="#0c1926" stroke="#fff" stroke-width="1"/>
+          </g>
+        </svg>
+      </div>
+      <div class="shot-frame" data-shot="04-tenders-matrix.png">
+        <img src="manual-assets/04-tenders-matrix.png" alt="Yard Comparison Matrix and Invoices" onerror="this.style.display='none';" />
+        <div class="shot-caption"><span>Figure 4 — Side-by-Side Yard Comparison Matrix, VOs & Invoices</span><span>Tenders & Commercials Tab</span></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Worked Waterfall Example (<code>DD-2026-HORIZON</code>)</h3>
+          <p class="mono">Original Award: $100,000<br/>+ Approved VO-001 (BV-14 seat): +$8,000<br/>+ Instructed VO-004 (COT-2P web): +$6,500<br/>− Approved Omission VO-002: -$3,000<br/><strong>= Revised Commitment: $111,500</strong><br/>+ Pending VO-003 ($2,000) + Owner Direct ($14,000) = <strong>$127,500</strong></p>
+        </div>
+        <div class="card">
+          <h3>Worked Invoice Reconciliation Example</h3>
+          <p><strong>YRD-INV-2026-01:</strong> Net <code>$60,000</code> = Allocated <code>$60,000</code> (<code>J-043 $40k</code> + <code>J-042 $20k</code>), Disputed <code>$0</code> → Variance <code>0.00</code> → <span class="badge b-ok">Approve Payment Unlocked</span> + Vault bill preview + Letterhead button.</p>
+          <p><strong>YRD-INV-2026-02:</strong> Net <code>$29,500</code> − Allocated <code>$21,000</code> − Disputed <code>$4,000</code> = <span class="badge b-danger">Variance $4,500</span> → <strong>Approve Payment Locked</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 7: EXECUTION, QUALITY & REGIONAL CERTS -->
+    <section class="chapter" id="ch7" data-roles="ALL,cpe,master,supt,yard,survey,admin">
+      <div class="chapter-head">
+        <h2>Chapter 7 — Yard Execution, Regional Dry-Dock Certificates & Readiness Gate</h2>
+        <span class="chapter-tag">Safety & Class Compliance</span>
+      </div>
+      <div class="anim-stage">
+        <div class="anim-title">Live Animated Flow — Permit / Cert Expiry Blocks Acceptance Until Renewed</div>
+        <svg viewBox="0 0 680 124">
+          <rect width="680" height="124" rx="10" fill="#f1f7fb"/>
+          <line x1="215" y1="62" x2="290" y2="62" stroke="#dc2626" stroke-width="2.5" class="svg-flow"/>
+          <line x1="455" y1="62" x2="515" y2="62" stroke="#0f7648" stroke-width="2.5" class="svg-flow"/>
+
+          <rect x="20" y="26" width="195" height="72" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+          <text x="117" y="49" text-anchor="middle" font-size="11" font-weight="800" fill="#b91c1c">1. Expired IHM / Permit</text>
+          <text x="117" y="67" text-anchor="middle" font-size="10" fill="#7f1d1d">J-044 Readiness Suspended</text>
+          <text x="117" y="84" text-anchor="middle" font-size="9.5" fill="#991b1b">"Accept Work" Disabled</text>
+
+          <rect x="290" y="26" width="165" height="72" rx="10" fill="#ffffff" stroke="#0a6c8a" stroke-width="1.8"/>
+          <text x="372" y="51" text-anchor="middle" font-size="11" font-weight="800" fill="#0a6c8a">2. Click "Renew"</text>
+          <text x="372" y="69" text-anchor="middle" font-size="10" fill="#334155">Issue Replacement Ref</text>
+          <text x="372" y="86" text-anchor="middle" font-size="9.5" fill="#4b6073">+ Attach Cert to Vault</text>
+
+          <rect x="515" y="26" width="145" height="72" rx="10" fill="#ecfdf5" stroke="#0f7648" stroke-width="1.8"/>
+          <text x="587" y="51" text-anchor="middle" font-size="11" font-weight="800" fill="#0f7648">3. Gate Cleared</text>
+          <text x="587" y="69" text-anchor="middle" font-size="10" fill="#065f46">Retest #2 Passed</text>
+          <text x="587" y="86" text-anchor="middle" font-size="9.5" fill="#065f46">Owner Accepted ✓</text>
+
+          <g class="cur-gate">
+            <circle cx="0" cy="0" r="10" fill="none" stroke="#dc2626" class="svg-pulse"/>
+            <polygon points="0,0 0,16 5,12 9,19 12,17 8,10 14,10" fill="#0c1926" stroke="#fff" stroke-width="1"/>
+          </g>
+        </svg>
+      </div>
+      <div class="shot-frame" data-shot="05-execution-certs.png">
+        <img src="manual-assets/05-execution-certs.png" alt="Yard Execution and Regional Certificate Checker" onerror="this.style.display='none';" />
+        <div class="shot-caption"><span>Figure 5 — Regional Certificate Checker, 5-Column Kanban & Readiness Gate</span><span>Yard Execution & Quality Tab</span></div>
+      </div>
+      <table>
+        <thead><tr><th>Dock Region</th><th>Mandatory Regional Certificates Auto-Loaded (+ Global IMO & Vessel-Type Overlays)</th></tr></thead>
+        <tbody>
+          <tr><td><strong>UAE / Middle East</strong></td><td>Trakhees / DMCA Dry-Dock Clearance · Civil Defence Gas-Free Cert · Port Slops & Sludge Manifest</td></tr>
+          <tr><td><strong>Singapore</strong></td><td>MPA Hot Work & Repair Permit · MOM Safety Assessor Gas-Free Cert · Confined Space Entry (WSH Act)</td></tr>
+          <tr><td><strong>India</strong></td><td>DG Shipping / Port Trust Clearance · PESO Chemist Gas-Free Cert · Dock Safety Lifting Gear Cert</td></tr>
+          <tr><td><strong>EU / UK · China · USA · Turkey</strong></td><td>EU SRR IHM & BPR Paint · China MSA Filing & Pollution Permit · US NFPA Chemist & OSHA 1915 · Turkish Harbour Master</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CHAPTER 8: VAULT, LETTERHEAD & MULTI-FORMAT EXPORT -->
+    <section class="chapter" id="ch8" data-roles="ALL,cpe,master,supt,proc,yard,survey,admin">
+      <div class="chapter-head">
+        <h2>Chapter 8 — Offline Document Vault, Letterhead Studio & Multi-Format Export Hub</h2>
+        <span class="chapter-tag">Zero-Popup · 100% Offline</span>
+      </div>
+      <div class="shot-frame" data-shot="06-vault-letterhead.png">
+        <img src="manual-assets/06-vault-letterhead.png" alt="Document Vault and Letterhead Studio" onerror="this.style.display='none';" />
+        <div class="shot-caption"><span>Figure 6 — IndexedDB Offline Vault, Letterhead Studio & Multi-Format Export Hub</span><span>Vault, Letterhead & Export Tab</span></div>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <h4>1. IndexedDB Binary Vault</h4>
+          <p class="muted">Drag-and-drop PDFs, certificates, vendor invoices, Excel sheets, and yard photos (up to 15 MB/file; heavy photos auto-compressed). Opens inside the <strong>In-App Preview Lightbox</strong>—zero blocked popups in Windows .exe or Android .apk.</p>
+        </div>
+        <div class="card">
+          <h4>2. Letterhead Studio</h4>
+          <p class="muted">Upload company logo & digital stamp once. Generate 6 live A4 templates: <strong>Invoice, ITT Cover, Letter of Award, VO Instruction, Notice of Delay, and Redelivery Certificate</strong>. Print to PDF, download HTML, or <strong>Archive to Vault</strong>.</p>
+        </div>
+        <div class="card">
+          <h4>3. Multi-Format Export Hub</h4>
+          <p class="muted">Export Active Event, Entire Workspace, or Single Table as <strong>.XLSX</strong> (offline SheetJS), <strong>.CSV</strong>, <strong>.JSON</strong>, <strong>Exit Manifest</strong> (hash-verified), <strong>.TXT</strong> (satcom email), <strong>.HTML</strong>, or <strong>Print/PDF</strong>—with automatic RBAC commercial redaction.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 9: DB CONNECTION & COPYABLE SAMPLE DATASETS -->
+    <section class="chapter" id="ch9" data-roles="ALL,cpe,admin">
+      <div class="chapter-head">
+        <h2>Chapter 9 — Free Database Presets, Column Mapper & Ready-to-Test Import Datasets</h2>
+        <span class="chapter-tag">Zero-Lock-In Data Bridge</span>
+      </div>
+      <div class="shot-frame" data-shot="07-connect-import.png">
+        <img src="manual-assets/07-connect-import.png" alt="Database Connection Presets and Importer" onerror="this.style.display='none';" />
+        <div class="shot-caption"><span>Figure 7 — Free DB Connector Presets, Test Connection & Column Mapper</span><span>Data Connection & Import Tab</span></div>
+      </div>
+      <p>Use the 4 zero-cost presets (<strong>100% Offline Local Vault</strong>, <strong>Existing ERP/SQL REST Bridge</strong>, <strong>Supabase Free Postgres REST</strong>, or <strong>Google Sheets Free Web App</strong>), click <strong>Test Connection</strong> to verify latency, or paste the sample datasets below directly into <strong>Universal File Importer → Or Paste Data</strong> (select target table <code>jobs</code> and profile <code>SpecTec AMOS Jobs Export</code> for the AMOS CSV example):</p>
+
+      <h4>Sample 1 — AMOS-Style CSV (Select Mapping Profile: <code>SpecTec AMOS Jobs Export</code>)</h4>
+      <div class="snippet-box"><button class="copy-btn no-print" type="button" data-copy>Copy CSV</button>WO_NO,WO_TITLE,COMP_CODE,DISCIPLINE,EST_COST
+J-101,Overhaul main sea water cooling pump #1 mechanical seal,MSW-P1,Machinery,6800
+J-102,Ultrasonic thickness gauging of forepeak ballast tank bulkhead,FPT-01,Steel,9400
+J-103,Clean & pressure test main air receiver safety relief valves,MAR-02,Machinery,3200</div>
+
+      <h4>Sample 2 — JSON Jobs Array (Default Auto-Match)</h4>
+      <div class="snippet-box"><button class="copy-btn no-print" type="button" data-copy>Copy JSON</button>[
+  {"jobNumber":"J-104","category":"Electrical","equipmentTag":"GEN-02","title":"Auxiliary Generator #2 AVR calibration & load bank test","internalEstimate":5400},
+  {"jobNumber":"J-105","category":"Hull/Coating","equipmentTag":"RUDDER","title":"Rudder pintle clearance check & epoxy touch-up","internalEstimate":7200}
+]</div>
+
+      <h4>Sample 3 — XML Nominations Feed (Target Table: <code>nominations</code>)</h4>
+      <div class="snippet-box"><button class="copy-btn no-print" type="button" data-copy>Copy XML</button><nominations>
+  <row sourceType="Ship Defect" equipmentTag="FO-PUR1" urgency="High"><description>Fuel Oil Purifier #1 bowl vibration above limit</description></row>
+  <row sourceType="Survey Item" equipmentTag="ANCHOR-P" urgency="Normal"><description>Port anchor chain calibration & bitter end inspection</description></row>
+</nominations></div>
+    </section>
+
+    <!-- CHAPTER 10: ROLE STANDALONE GUIDES & DARK MODE SHOWCASE -->
+    <section class="chapter" id="ch10" data-roles="ALL,cpe,master,supt,proc,yard,survey,admin">
+      <div class="chapter-head">
+        <h2>Chapter 10 — Quick Role Checklists & Dark Mode Night-Watch Showcase</h2>
+        <span class="chapter-tag">Role Handouts & Theme Preview</span>
+      </div>
+      <div class="grid-3">
+        <div class="card"><h4>Project Engineer</h4><p class="muted">Create vessels/events, check historical fitment, clone recurring jobs, triage nominations, draft specs, manage Work Library templates, run DB sync & AMOS/ShipNet imports.</p></div>
+        <div class="card"><h4>Superintendent</h4><p class="muted">Approve <code>Technical Review → Approved</code>, evaluate Yard Comparison Matrix, award bids & approve VOs within mandate, witness tests, and sign <strong>Owner Accepted</strong>.</p></div>
+        <div class="card"><h4>Procurement & Finance</h4><p class="muted">Compare normalized yard bids + off-hire, approve VOs, upload/reconcile invoices (zero variance), issue Letterhead bills/awards, and export verified financial packs.</p></div>
+        <div class="card"><h4>Shipyard / Contractor</h4><p class="muted">Review issued specs, submit own yard bids, answer/log clarifications, acknowledge addenda, update Kanban progress/blockers, and upload progress photos to Vault.</p></div>
+        <div class="card"><h4>Master & Ship Staff</h4><p class="muted">Log vessel defects as nominations, maintain onboard gas-free & confined-space permits, track owner spares, attach onboard photos, and close carryover punch items.</p></div>
+        <div class="card"><h4>Surveyor & Admin/Auditor</h4><p class="muted">Surveyors verify vessel fitment, regional statutory certs, and log witnessed tests/retests. Admins provision users, approval limits, deputies, workspaces, and verify the SHA-chained Audit Log.</p></div>
+      </div>
+
+      <div class="dark-showcase">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div>
+            <strong style="font-size:15px;color:#38bdf8;">Dark Mode Executive Liquid-Glass Showcase</strong>
+            <div style="font-size:12px;color:#97aec4;">Engineered independently for bridge night-watch, engine control rooms, and low-glare dry-dock tablets.</div>
+          </div>
+          <span class="badge" style="background:rgba(56,189,248,0.16);color:#38bdf8;border-color:rgba(56,189,248,0.45);">Soft Day ↔ Dark Mode Toggle in Topbar</span>
+        </div>
+        <div class="shot-frame" style="border-color:rgba(56,189,248,0.4);background:#070c14;" data-shot="08-dark-showcase.png">
+          <img src="manual-assets/08-dark-showcase.png" alt="Dark Mode Executive Liquid Glass Showcase" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
+          <div style="display:none;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:12px;">
+            <div class="ds-glass"><div style="font-size:10.5px;color:#97aec4;text-transform:uppercase;">Layer 1 Chrome</div><strong>Adaptive Frosted Topbar & Glass Dropdowns</strong></div>
+            <div class="ds-glass"><div style="font-size:10.5px;color:#97aec4;text-transform:uppercase;">Layer 2 Satin Cards</div><strong>Slate-Navy KPIs & Landed Cost Matrix</strong></div>
+            <div class="ds-glass"><div style="font-size:10.5px;color:#97aec4;text-transform:uppercase;">Layer 3 Tables</div><strong>High-Contrast Tabular Financials & Permits</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var themeBtn = document.getElementById("themeBtn");
+      if (themeBtn) {
+        themeBtn.addEventListener("click", function () {
+          var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+          document.documentElement.setAttribute("data-theme", isDark ? "light" : "dark");
+          themeBtn.textContent = isDark ? "Dark Preview" : "Soft Day";
+        });
+      }
+
+      document.querySelectorAll("#roleFilterBar .role-pill").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var target = btn.getAttribute("data-role");
+          document.querySelectorAll("#roleFilterBar .role-pill").forEach(function (b) {
+            b.classList.toggle("active", b === btn);
+          });
+          document.querySelectorAll(".chapter").forEach(function (ch) {
+            var roles = (ch.getAttribute("data-roles") || "ALL").split(",");
+            var visible = target === "ALL" || roles.indexOf(target) !== -1;
+            ch.classList.toggle("hidden-role", !visible);
+          });
+        });
+      });
+
+      document.querySelectorAll("[data-copy]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var box = btn.parentElement;
+          var txt = box.textContent.replace(btn.textContent, "").trim();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function () {
+              var old = btn.textContent;
+              btn.textContent = "Copied!";
+              setTimeout(function () { btn.textContent = old; }, 1400);
+            });
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
