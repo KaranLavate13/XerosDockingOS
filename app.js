@@ -1,7 +1,9 @@
 /* Xeros Docking OS — Shore Dry-Docking Operations Engine (app.js)
+   Full replacement for project root app.js.
    Multi-workspace isolated, strictly role-scoped, 100% offline-capable (.exe & .apk safe).
    Includes Dimensioned Shore Dock Chart, Dedicated Yard & Vessel Fitment + Cloning Tab,
-   Yard Comparison Matrix, Regional Cert Checker, Machinery Register & Live Sync Telemetry. */
+   Yard Comparison Matrix, Regional Cert Checker, Machinery Register, Live Sync Telemetry,
+   and 5-second click-anchored single-line red prerequisite warnings. */
 
 (function (global) {
   "use strict";
@@ -227,7 +229,7 @@
     }
   }
 
-  /* -------------------- Helpers -------------------- */
+  /* -------------------- Helpers & Click-Anchored Warnings -------------------- */
   function uid(prefix) {
     return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   }
@@ -246,11 +248,46 @@
     return Number(n).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   }
 
+  function showClickWarning(message, anchorEl, ev) {
+    const singleLine = String(message || "Complete the previous step first.").replace(/\s+/g, " ").trim();
+    const pop = document.createElement("div");
+    pop.className = "xeros-click-warn";
+    pop.setAttribute("role", "alert");
+    pop.textContent = singleLine;
+
+    let x = window.innerWidth / 2;
+    let y = window.innerHeight / 2;
+    if (ev && typeof ev.clientX === "number" && typeof ev.clientY === "number" && (ev.clientX || ev.clientY)) {
+      x = ev.clientX;
+      y = ev.clientY;
+    } else if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
+      const r = anchorEl.getBoundingClientRect();
+      x = r.left + r.width / 2;
+      y = r.top;
+    }
+
+    const pad = 14;
+    pop.style.left = `${Math.max(pad, Math.min(window.innerWidth - pad, x))}px`;
+    pop.style.top = `${Math.max(pad + 28, Math.min(window.innerHeight - pad, y))}px`;
+    document.body.appendChild(pop);
+
+    window.setTimeout(() => pop.classList.add("is-hiding"), 5000);
+    window.setTimeout(() => {
+      if (pop.parentNode) pop.parentNode.removeChild(pop);
+    }, 5450);
+  }
+
+  function getClickEvent(ev) {
+    if (ev && typeof ev.clientX === "number") return ev;
+    if (typeof window !== "undefined" && window.event && typeof window.event.clientX === "number") return window.event;
+    return null;
+  }
+
   function rowDocBtn(entityType, entityId, entityLabel, label = "Files", category = "Report", filterCategory = "ALL") {
     const count = global.XerosDocs && typeof global.XerosDocs.countDocsFor === "function"
       ? global.XerosDocs.countDocsFor(entityType, entityId, filterCategory)
       : 0;
-    return `<button class="btn btn-doc-pill" type="button" onclick="window.xerosOpenRowDocs('${esc(entityType)}','${esc(entityId)}','${esc(entityLabel)}','${esc(category)}','${esc(filterCategory)}')">${esc(label)}${count ? ` (${count})` : ""}</button>`;
+    return `<button class="btn btn-doc-pill" type="button" onclick="window.xerosOpenRowDocs('${esc(entityType)}','${esc(entityId)}','${esc(entityLabel)}','${esc(category)}','${esc(filterCategory)}',event)">${esc(label)}${count ? ` (${count})` : ""}</button>`;
   }
 
   function notify(msg, isError = false) {
@@ -275,10 +312,12 @@
     return state.events.find((e) => e.id === activeEventId) || null;
   }
 
-  function requireActiveEvent(actionLabel) {
+  function requireActiveEvent(actionLabel, clickEv, anchorEl) {
     const ev = getActiveEvent();
     if (!ev) {
-      notify(`No project loaded. Click "+ New Docking Event" or load demo data in Data Connection & Import before adding ${actionLabel}.`, true);
+      const msg = `No docking event loaded; create one or load demo data in Data Connection & Import before ${actionLabel}.`;
+      showClickWarning(msg, anchorEl, clickEv);
+      notify(msg, true);
       return null;
     }
     return ev;
@@ -315,30 +354,9 @@
     return `${prefix}-${String(existing + 1).padStart(3, "0")}`;
   }
 
-  function readPdfFile(file) {
-    return new Promise((resolve, reject) => {
-      if (!file) return resolve(null);
-      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-      if (!isPdf) return reject(new Error("Only PDF files (.pdf) are allowed for instructions."));
-      if (file.size > MAX_PDF_BYTES) {
-        return reject(new Error("PDF exceeds 10 MB offline limit."));
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        resolve({
-          id: uid("PDF"),
-          name: file.name,
-          sizeBytes: file.size,
-          uploadedAt: new Date().toISOString(),
-          dataUrl: String(reader.result || "")
-        });
-      };
-      reader.onerror = () => reject(new Error("Could not read PDF file."));
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function openPdfAttachment(jobId) {
+  function openPdfAttachment(jobId, ev) {
+    const clickEv = getClickEvent(ev);
+    const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null;
     const job = state.jobs.find((j) => j.id === jobId);
     if (!job) return;
     if (job.instructionsVaultId && global.XerosDocs) {
@@ -346,7 +364,10 @@
       return;
     }
     const doc = job.instructionsPdf;
-    if (!doc || !doc.dataUrl) return notify("No instructions PDF attached to this job.", true);
+    if (!doc || !doc.dataUrl) {
+      showClickWarning(`No PDF attached to ${job.jobNumber}; upload a job instruction file first.`, anchor, clickEv);
+      return;
+    }
     if (global.XerosDocs && typeof global.XerosDocs.previewHtmlDocument === "function") {
       global.XerosDocs.previewHtmlDocument(
         doc.name || job.jobNumber,
@@ -758,7 +779,7 @@
       <div class="table-wrap">
         <div class="table-toolbar">
           <strong>Event Milestones ${ev ? `(${esc(ev.dockingCode)})` : ""}</strong>
-          ${perms.canConfigureEvent && !perms.readOnly ? `<button class="btn btn-sm" type="button" onclick="window.xerosOpenMilestoneModal()" ${!ev ? "disabled" : ""}>+ Set Milestone</button>` : ""}
+          ${perms.canConfigureEvent && !perms.readOnly ? `<button class="btn btn-sm" type="button" onclick="window.xerosOpenMilestoneModal(event)" ${!ev ? "disabled" : ""}>+ Set Milestone</button>` : ""}
         </div>
         ${milestones.length === 0 ? `<div class="empty-state">No milestones recorded for this docking event.</div>` : `<table><thead><tr><th>Milestone</th><th>Baseline</th><th>Forecast</th><th>Actual</th><th>Notes</th><th>Docs</th></tr></thead><tbody>
           ${milestones.map((m) => `<tr><td><strong>${esc(m.type)}</strong></td><td class="mono">${esc(m.baselineDate || "—")}</td><td class="mono">${esc(m.forecastDate || "—")}</td><td class="mono">${esc(m.actualDate || "—")}</td><td>${esc(m.notes || "—")}</td><td>${rowDocBtn("MILESTONE", m.id, m.type, "Certs", "Certificate")}</td></tr>`).join("")}
@@ -798,7 +819,7 @@
         <td class="mono">${loaMargin}m / ${beamMargin}m / ${draftMargin}m</td>
         <td>${y.occupiedBy ? `<span class="badge badge-brass">Occupied (${esc(y.occupiedBy)})</span>` : `<span class="badge badge-ok">Open</span>`}</td>
         <td>${fits ? `<span class="badge badge-ok">Fits Vessel</span>` : `<span class="badge badge-danger">Exceeds Envelope</span>`}</td>
-        <td>${perms.canConfigureEvent && !perms.readOnly && ev ? `<button class="btn btn-sm" type="button" onclick="window.xerosDuplicateYardToEvent('${esc(y.id)}')">Apply Bay to Event</button>` : "—"}</td>
+        <td>${perms.canConfigureEvent && !perms.readOnly ? `<button class="btn btn-sm" type="button" onclick="window.xerosDuplicateYardToEvent('${esc(y.id)}',event)">Apply Bay to Event</button>` : "—"}</td>
       </tr>`;
     }).join("");
 
@@ -838,7 +859,7 @@
                   ${h.beamMargin !== null ? `<span class="badge mono">Beam ${h.beamMargin >= 0 ? "+" : ""}${h.beamMargin}m</span>` : ""}
                   ${h.draftMargin !== null ? `<span class="badge mono">Draft ${h.draftMargin >= 0 ? "+" : ""}${h.draftMargin}m</span>` : ""}
                 </div>
-                ${perms.canDraftJobs && !perms.readOnly && ev ? `<div style="margin-top:8px;"><button class="btn btn-primary btn-sm" type="button" onclick="window.xerosClonePastJobs('${esc(h.eventId)}')">Duplicate ${h.jobCount} Job(s) to Active Event</button></div>` : ""}
+                ${perms.canDraftJobs && !perms.readOnly ? `<div style="margin-top:8px;"><button class="btn btn-primary btn-sm" type="button" onclick="window.xerosClonePastJobs('${esc(h.eventId)}',event)">Duplicate ${h.jobCount} Job(s) to Active Event</button></div>` : ""}
               </div>
             `).join("")}
         </div>
@@ -853,9 +874,9 @@
               return `<div style="border-top:1px solid var(--border);padding-top:8px;">
                 <div><strong>${esc(pe.dockingCode)}</strong> · ${esc(pv ? pv.name : "Vessel")}</div>
                 <div class="section-desc">${esc(pe.appointedYard || "Yard")} (${esc(pe.dockBerth || "Berth")}) · ${pJobs.length} job(s)</div>
-                ${perms.canDraftJobs && !perms.readOnly && ev ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
-                  <button class="btn btn-sm" type="button" onclick="window.xerosClonePastJobs('${esc(pe.id)}')">Clone Jobs</button>
-                  <button class="btn btn-sm" type="button" onclick="window.xerosDuplicateEventYardProfile('${esc(pe.id)}')">Copy Yard & Limits</button>
+                ${perms.canDraftJobs && !perms.readOnly ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                  <button class="btn btn-sm" type="button" onclick="window.xerosClonePastJobs('${esc(pe.id)}',event)">Clone Jobs</button>
+                  <button class="btn btn-sm" type="button" onclick="window.xerosDuplicateEventYardProfile('${esc(pe.id)}',event)">Copy Yard & Limits</button>
                 </div>` : ""}
               </div>`;
             }).join("")}
@@ -880,9 +901,9 @@
             <p class="section-desc">Review nominations, job specs, revisions, vault attachments, and templates.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${perms.canNominate && !perms.readOnly ? `<button class="btn" type="button" onclick="window.xerosOpenNominationModal()" ${!ev ? "disabled" : ""}>+ Log Nomination</button>` : ""}
-            ${perms.canDraftJobs && !perms.readOnly ? `<button class="btn btn-primary btn-droplet" type="button" onclick="window.xerosOpenJobModal()" ${!ev ? "disabled" : ""}>+ Create Job</button>` : ""}
-            ${perms.canPrepareOutputs ? `<button class="btn" type="button" onclick="window.xerosPrintYardSpecPack()" ${!ev ? "disabled" : ""}>Preview / Print Yard Spec</button>` : ""}
+            ${perms.canNominate && !perms.readOnly ? `<button class="btn" type="button" onclick="window.xerosOpenNominationModal(event)">+ Log Nomination</button>` : ""}
+            ${perms.canDraftJobs && !perms.readOnly ? `<button class="btn btn-primary btn-droplet" type="button" onclick="window.xerosOpenJobModal(event)">+ Create Job</button>` : ""}
+            ${perms.canPrepareOutputs ? `<button class="btn" type="button" onclick="window.xerosPrintYardSpecPack(event)">Preview / Print Yard Spec</button>` : ""}
           </div>
         </div>
         ${pendingNoms.length ? `<div class="status-banner" style="background:var(--warn-bg);color:var(--warn);border-color:var(--warn);"><span>${pendingNoms.length} nomination(s) pending review.</span></div>` : ""}
@@ -904,8 +925,8 @@
                 : n.disposition === "Included" || n.disposition === "Merged" || n.disposition === "Rejected"
                 ? esc(n.mergedIntoJob ? `Merged into ${n.mergedIntoJob}` : n.disposition)
                 : perms.canDraftJobs && !perms.readOnly
-                ? `<button class="btn btn-sm" type="button" onclick="window.xerosPromoteNomination('${esc(n.id)}')">Include</button>
-                   <button class="btn btn-sm" type="button" onclick="window.xerosOpenMergeNominationModal('${esc(n.id)}')" ${!jobs.length ? "disabled" : ""}>Merge</button>
+                ? `<button class="btn btn-sm" type="button" onclick="window.xerosPromoteNomination('${esc(n.id)}',event)">Include</button>
+                   <button class="btn btn-sm" type="button" onclick="window.xerosOpenMergeNominationModal('${esc(n.id)}',event)">Merge</button>
                    <button class="btn btn-sm" type="button" onclick="window.xerosOpenDeferModal('${esc(n.id)}')">Defer</button>
                    <button class="btn btn-sm" type="button" onclick="window.xerosRejectNomination('${esc(n.id)}')">Reject</button>`
                 : "Pending Review"}
@@ -923,14 +944,14 @@
             <td><strong>${esc(j.category)}</strong><div class="mono" style="color:var(--text-muted);">${esc(j.equipmentTag || "—")}${j.spaceId ? ` · ${esc(j.spaceId)}` : ""}</div></td>
             <td><strong>${esc(j.title)}</strong><div style="font-size:11.5px;color:var(--text-muted);">Supply: ${esc(j.supplySplit || "Yard All")} · ${esc(j.complianceTags || "ISO-9001")}</div></td>
             <td style="white-space:nowrap;">
-              ${j.instructionsPdf && j.instructionsPdf.name ? `<button class="btn btn-sm" type="button" onclick="window.xerosOpenJobPdf('${esc(j.id)}')">PDF</button> ` : ""}
+              ${j.instructionsPdf && j.instructionsPdf.name ? `<button class="btn btn-sm" type="button" onclick="window.xerosOpenJobPdf('${esc(j.id)}',event)">PDF</button> ` : ""}
               ${rowDocBtn("JOB", j.id, j.jobNumber, "Instructions", "Job Instruction", "Job Instruction")}
               ${rowDocBtn("JOB", j.id, j.jobNumber, "Files", "Report")}
             </td>
             <td><span class="badge ${j.scopeStatus === "Issued" ? "badge-ok" : j.scopeStatus === "Approved" ? "badge-primary" : "badge-warn"}">${esc(j.scopeStatus)}</span></td>
             ${showCommercial ? `<td class="num mono">${fmtNum(j.internalEstimate, 0)}</td>` : ""}
             <td style="white-space:nowrap;">
-              ${(perms.canDraftJobs || perms.canApproveTechnical) && !perms.readOnly ? `<button class="btn btn-sm" type="button" onclick="window.xerosAdvanceScope('${esc(j.id)}')" ${j.scopeStatus === "Issued" ? "disabled" : ""}>${j.scopeStatus === "Issued" ? "Issued ✓" : "Advance"}</button>` : ""}
+              ${(perms.canDraftJobs || perms.canApproveTechnical) && !perms.readOnly ? `<button class="btn btn-sm" type="button" onclick="window.xerosAdvanceScope('${esc(j.id)}',event)" ${j.scopeStatus === "Issued" ? "disabled" : ""}>${j.scopeStatus === "Issued" ? "Issued ✓" : "Advance"}</button>` : ""}
               ${perms.canDraftJobs && !perms.readOnly ? `<button class="btn btn-sm" type="button" onclick="window.xerosOpenNewRevisionModal('${esc(j.id)}')">New Rev</button>` : ""}
             </td>
           </tr>`).join("")}
@@ -958,9 +979,9 @@
           <p class="section-desc">Compare landed yard costs (bids + exclusions + off-hire), manage VOs, and reconcile invoices.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          ${!perms.readOnly && (showCommercial || perms.canSubmitBid) ? `<button class="btn" type="button" onclick="window.xerosOpenBidModal()" ${!ev ? "disabled" : ""}>+ Record Yard Bid</button>` : ""}
-          ${!perms.readOnly && perms.canRaiseVariation ? `<button class="btn" type="button" onclick="window.xerosOpenVariationModal()" ${!ev ? "disabled" : ""}>+ Raise Variation</button>` : ""}
-          ${showCommercial && !perms.readOnly && perms.canManageInvoices ? `<button class="btn btn-primary btn-droplet" type="button" onclick="window.xerosOpenInvoiceModal()" ${!ev ? "disabled" : ""}>+ Create / Upload Invoice</button>` : ""}
+          ${!perms.readOnly && (showCommercial || perms.canSubmitBid) ? `<button class="btn" type="button" onclick="window.xerosOpenBidModal(event)">+ Record Yard Bid</button>` : ""}
+          ${!perms.readOnly && perms.canRaiseVariation ? `<button class="btn" type="button" onclick="window.xerosOpenVariationModal(event)">+ Raise Variation</button>` : ""}
+          ${showCommercial && !perms.readOnly && perms.canManageInvoices ? `<button class="btn btn-primary btn-droplet" type="button" onclick="window.xerosOpenInvoiceModal(event)">+ Create / Upload Invoice</button>` : ""}
         </div>
       </div>
 
@@ -992,7 +1013,7 @@
             <tr><td class="xeros-matrix-metric">Base Quoted Subtotal</td>${matrix.columns.map((c) => `<td class="num mono">${fmtNum(c.baseSubtotal, 2)}${c.isLowestBase ? ` <span class="badge badge-primary">Lowest Base</span>` : ""}</td>`).join("")}</tr>
             <tr><td class="xeros-matrix-metric">Normalized Exclusions / Staging</td>${matrix.columns.map((c) => `<td class="num mono">+${fmtNum(c.stagingAdjustment, 2)}</td>`).join("")}</tr>
             <tr><td class="xeros-matrix-metric">TRUE LANDED COST</td>${matrix.columns.map((c) => `<td class="num mono ${c.isBestLanded ? "xeros-matrix-winner" : ""}"><strong>${c.hasBlankLines ? "Incomplete" : `${esc(matrix.currency)} ${fmtNum(c.trueLandedCost, 2)}`}</strong></td>`).join("")}</tr>
-            <tr><td class="xeros-matrix-metric">Award Decision</td>${matrix.columns.map((c) => `<td>${perms.canApproveCommercial && !perms.readOnly ? `<button class="btn ${c.isBestLanded ? "btn-primary" : ""} btn-sm" type="button" onclick="window.xerosAwardBid('${esc(c.bidId)}')" ${c.hasBlankLines ? "disabled" : ""}>${c.hasBlankLines ? "Blocked" : "Award Yard"}</button>` : "—"}</td>`).join("")}</tr>
+            <tr><td class="xeros-matrix-metric">Award Decision</td>${matrix.columns.map((c) => `<td>${perms.canApproveCommercial && !perms.readOnly ? `<button class="btn ${c.isBestLanded ? "btn-primary" : ""} btn-sm" type="button" onclick="window.xerosAwardBid('${esc(c.bidId)}',event)">${c.hasBlankLines ? "Award (Blocked)" : "Award Yard"}</button>` : "—"}</td>`).join("")}</tr>
           </tbody>
         </table>
       </div>` : ""}
@@ -1030,7 +1051,7 @@
             <td><span class="badge ${["Approved", "Instructed", "Reconciled"].includes(v.status) ? "badge-ok" : v.status === "Rejected" ? "badge-danger" : "badge-warn"}">${esc(v.status)}</span></td>
             <td>${rowDocBtn("VO", v.id, v.voNumber, "Files", "Report")}</td>
             ${!perms.readOnly ? `<td style="white-space:nowrap;">
-              ${perms.canApproveCommercial ? `<button class="btn btn-sm" type="button" onclick="window.xerosApproveVariation('${esc(v.id)}')">Advance</button>` : ""}
+              ${perms.canApproveCommercial ? `<button class="btn btn-sm" type="button" onclick="window.xerosApproveVariation('${esc(v.id)}',event)">Advance</button>` : ""}
               ${perms.canEditVariation ? `<button class="btn btn-sm" type="button" onclick="window.xerosEditVariationModal('${esc(v.id)}')">Edit</button>` : ""}
             </td>` : ""}
           </tr>`).join("")}
@@ -1053,7 +1074,7 @@
               <td>${rowDocBtn("INVOICE", i.id, i.invoiceNumber, "Invoice", "Invoice")}</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" type="button" onclick="window.xerosOpenInvoiceLetterhead('${esc(i.id)}')">Letterhead</button>
-                ${perms.canApproveCommercial && !perms.readOnly ? ` <button class="btn btn-primary btn-sm" type="button" onclick="window.xerosApproveInvoice('${esc(i.id)}')" ${!rec.isBalanced || i.status === "Approved for Payment" ? "disabled" : ""}>Approve</button>` : ""}
+                ${perms.canApproveCommercial && !perms.readOnly ? ` <button class="btn btn-primary btn-sm" type="button" onclick="window.xerosApproveInvoice('${esc(i.id)}',event)">Approve</button>` : ""}
               </td>
             </tr>`;
           }).join("")}
@@ -1072,7 +1093,7 @@
     const inspections = scoped("inspections");
     const materials = scoped("materials");
     const perms = getActivePerms();
-    const vaultDocs = global.XerosVault ? global.XerosVault.list(activeWorkspaceId) : [];
+    const vaultDocs = global.XerosVault && typeof global.XerosVault.list === "function" ? global.XerosVault.list(activeWorkspaceId) : [];
     const comp = ev && global.XerosCompliance ? global.XerosCompliance.evaluateEvent(ev, vessel, state.readiness, vaultDocs) : null;
 
     const filteredJobs = allJobs.filter((j) => {
@@ -1100,11 +1121,11 @@
           <p class="section-desc">Track live work, region-specific certificates, machinery manuals, spares, and inspections.</p>
         </div>
         ${!perms.readOnly ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">
-          ${perms.canManageMaterials ? `<button class="btn" type="button" onclick="window.xerosOpenEquipmentModal()" ${!ev ? "disabled" : ""}>+ Machinery / Part</button>` : ""}
-          ${perms.canLogReadiness ? `<button class="btn" type="button" onclick="window.xerosOpenReadinessModal()" ${!ev ? "disabled" : ""}>+ Readiness Check</button>` : ""}
-          ${perms.canManageMaterials ? `<button class="btn" type="button" onclick="window.xerosOpenMaterialModal()" ${!ev ? "disabled" : ""}>+ Spare / Material</button>` : ""}
-          ${perms.canManageSchedule ? `<button class="btn" type="button" onclick="window.xerosOpenActivityModal()" ${!ev ? "disabled" : ""}>+ Activity Link</button>` : ""}
-          ${perms.canLogInspection ? `<button class="btn btn-primary btn-droplet" type="button" onclick="window.xerosOpenInspectionModal()" ${!ev ? "disabled" : ""}>+ Inspection / Test</button>` : ""}
+          ${perms.canManageMaterials ? `<button class="btn" type="button" onclick="window.xerosOpenEquipmentModal(event)">+ Machinery / Part</button>` : ""}
+          ${perms.canLogReadiness ? `<button class="btn" type="button" onclick="window.xerosOpenReadinessModal(event)">+ Readiness Check</button>` : ""}
+          ${perms.canManageMaterials ? `<button class="btn" type="button" onclick="window.xerosOpenMaterialModal(event)">+ Spare / Material</button>` : ""}
+          ${perms.canManageSchedule ? `<button class="btn" type="button" onclick="window.xerosOpenActivityModal(event)">+ Activity Link</button>` : ""}
+          ${perms.canLogInspection ? `<button class="btn btn-primary btn-droplet" type="button" onclick="window.xerosOpenInspectionModal(event)">+ Inspection / Test</button>` : ""}
         </div>` : ""}
       </div>
 
@@ -1195,7 +1216,7 @@
               <td>${rowDocBtn("JOB", j.id, j.jobNumber, "Shots/PDF", "Screenshot / Photo")}</td>
               ${!perms.readOnly ? `<td style="white-space:nowrap;">
                 ${perms.canUpdateProgress ? `<button class="btn btn-sm" type="button" onclick="window.xerosOpenProgressModal('${esc(j.id)}')">Progress</button>` : ""}
-                ${perms.canAcceptWork ? `<button class="btn btn-sm" type="button" onclick="window.xerosAcceptJob('${esc(j.id)}')" ${suspended ? "disabled" : ""}>Accept</button>` : ""}
+                ${perms.canAcceptWork ? `<button class="btn btn-sm" type="button" onclick="window.xerosAcceptJob('${esc(j.id)}',event)">${suspended ? "Accept (Hold)" : "Accept"}</button>` : ""}
               </td>` : ""}
             </tr>`;
           }).join("")}
@@ -1239,7 +1260,7 @@
           <p class="section-desc">Close punch items, export PMS handoff, launch multi-format exports, and verify audit logs.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          ${!perms.readOnly && perms.canManagePunch ? `<button class="btn" type="button" onclick="window.xerosOpenPunchModal()" ${!ev ? "disabled" : ""}>+ Add Punch / Warranty</button>` : ""}
+          ${!perms.readOnly && perms.canManagePunch ? `<button class="btn" type="button" onclick="window.xerosOpenPunchModal(event)">+ Add Punch / Warranty</button>` : ""}
           ${perms.canPrepareOutputs ? `<button class="btn" type="button" onclick="window.xerosExportPmsAcceptedCsv()">Export PMS CSV</button>
             <button class="btn" type="button" onclick="window.xerosOpenExportHub()">All Formats</button>
             <button class="btn btn-primary btn-droplet" type="button" onclick="window.xerosExportExitManifest()">Export Verified Archive</button>` : ""}
@@ -1404,9 +1425,11 @@
     }]);
   };
 
-  window.xerosOpenEquipmentModal = () => {
-    const ev = requireActiveEvent("machinery/part");
-    if (!ev) return;
+  window.xerosOpenEquipmentModal = (ev) => {
+    const clickEv = getClickEvent(ev);
+    const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null;
+    const activeEv = requireActiveEvent("adding machinery/part", clickEv, anchor);
+    if (!activeEv) return;
     openModal("Add Machinery, Part or Equipment", `<div class="form-grid">
       <div class="field"><label>SFI Code</label><input id="mEqSfi" type="text" value="633" /></div>
       <div class="field"><label>Equipment / Part *</label><input id="mEqName" type="text" /></div>
@@ -1419,7 +1442,7 @@
         const name = byId("mEqName").value.trim();
         if (!name) return notify("Name is required.", true);
         pushUndoSnapshot();
-        state.equipment.push({ id: uid("EQP"), eventId: ev.id, sfiCode: byId("mEqSfi").value.trim(), name, maker: byId("mEqMaker").value.trim(), location: byId("mEqLoc").value.trim(), status: "Active", nextServiceDate: byId("mEqSvc").value, certExpiry: byId("mEqExp").value });
+        state.equipment.push({ id: uid("EQP"), eventId: activeEv.id, sfiCode: byId("mEqSfi").value.trim(), name, maker: byId("mEqMaker").value.trim(), location: byId("mEqLoc").value.trim(), status: "Active", nextServiceDate: byId("mEqSvc").value, certExpiry: byId("mEqExp").value });
         saveState({ entity: "EQUIPMENT", action: "ADD", details: name });
         closeModal();
         render();
@@ -1513,50 +1536,94 @@
     openModal("Offline Mode & Database Sync Queue", html, buttons);
   }
 
-  /* -------------------- Public Actions & Modals -------------------- */
+  /* -------------------- Public Actions, Warnings & Modals -------------------- */
   window.xerosNavigate = navigate;
   window.xerosOpenJobWorkspace = openJobWorkspace;
   window.xerosOpenJobPdf = openPdfAttachment;
   window.xerosClearSyncHistory = clearSyncHistory;
   window.xerosSetBoardFilter = (k, v) => { boardFilters[k] = v; render(); };
   window.xerosSetFitmentVessel = (vesselId) => { fitmentFilters.vesselId = vesselId; render(); };
-  window.xerosDuplicateYardToEvent = (yardId) => {
-    const ev = requireActiveEvent("yard assignment");
+
+  window.xerosOpenRowDocs = (entityType, entityId, entityLabel, category, filterCategory, ev) => {
+    const clickEv = getClickEvent(ev);
+    const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null;
+    if (!global.XerosDocs || typeof global.XerosDocs.openRowDocsModal !== "function") {
+      showClickWarning(`Vault modal unavailable for ${entityLabel || entityType}; check xeros-docs.js load order.`, anchor, clickEv);
+      return;
+    }
+    const wsId = getWorkspaceId();
+    const docs = global.XerosVault && typeof global.XerosVault.list === "function" ? global.XerosVault.list(wsId) : [];
+    const matched = docs.filter((d) =>
+      (!entityType || d.entityType === entityType) &&
+      (!entityId || d.entityId === entityId) &&
+      (!filterCategory || filterCategory === "ALL" || d.category === filterCategory)
+    );
+    if (!matched.length && (isReadOnlyRole() || !(global.XerosAuth && global.XerosAuth.getPermissions(activeRole).canUploadDocs))) {
+      showClickWarning(`No ${entityLabel || entityType} files attached; switch to an upload-enabled role first.`, anchor, clickEv);
+      return;
+    }
+    global.XerosDocs.openRowDocsModal({ entityType, entityId, entityLabel, category, filterCategory });
+  };
+
+  window.xerosDuplicateYardToEvent = (yardId, ev) => {
+    const clickEv = getClickEvent(ev);
+    const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null;
+    const activeEv = requireActiveEvent("applying a dock bay", clickEv, anchor);
     const y = state.yards.find((x) => x.id === yardId);
-    if (!ev || !y || isReadOnlyRole()) return;
+    if (!activeEv || !y || isReadOnlyRole()) return;
     pushUndoSnapshot();
-    ev.appointedYard = y.facilityName || y.dockName;
-    ev.dockBerth = `Dock #${y.dockNumber} — ${y.dockName}`;
-    ev.dockMaxLoa = y.maxLoa;
-    ev.dockMaxBeam = y.maxBeam;
-    ev.dockMaxDraft = y.maxDraft;
-    if (y.region) ev.dockRegion = y.region;
-    saveState({ entity: ev.dockingCode, action: "APPLY_DOCK_PROFILE", details: ev.dockBerth });
-    notify(`Applied ${ev.dockBerth} dimensions to ${ev.dockingCode}.`, false);
+    activeEv.appointedYard = y.facilityName || y.dockName;
+    activeEv.dockBerth = `Dock #${y.dockNumber} — ${y.dockName}`;
+    activeEv.dockMaxLoa = y.maxLoa;
+    activeEv.dockMaxBeam = y.maxBeam;
+    activeEv.dockMaxDraft = y.maxDraft;
+    if (y.region) activeEv.dockRegion = y.region;
+    saveState({ entity: activeEv.dockingCode, action: "APPLY_DOCK_PROFILE", details: activeEv.dockBerth });
+    notify(`Applied ${activeEv.dockBerth} dimensions to ${activeEv.dockingCode}.`, false);
     render();
   };
-  window.xerosDuplicateEventYardProfile = (sourceEventId) => {
-    const ev = requireActiveEvent("yard profile");
+
+  window.xerosDuplicateEventYardProfile = (sourceEventId, ev) => {
+    const clickEv = getClickEvent(ev);
+    const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null;
+    const activeEv = requireActiveEvent("copying a yard profile", clickEv, anchor);
     const src = state.events.find((e) => e.id === sourceEventId);
-    if (!ev || !src || isReadOnlyRole()) return;
+    if (!activeEv || !src || isReadOnlyRole()) return;
     pushUndoSnapshot();
-    ev.appointedYard = src.appointedYard;
-    ev.dockBerth = src.dockBerth;
-    ev.dockMaxLoa = src.dockMaxLoa;
-    ev.dockMaxBeam = src.dockMaxBeam;
-    ev.dockMaxDraft = src.dockMaxDraft;
-    ev.dockRegion = src.dockRegion;
-    ev.currency = src.currency || ev.currency;
-    saveState({ entity: ev.dockingCode, action: "COPY_YARD_PROFILE", details: `From ${src.dockingCode}` });
+    activeEv.appointedYard = src.appointedYard;
+    activeEv.dockBerth = src.dockBerth;
+    activeEv.dockMaxLoa = src.dockMaxLoa;
+    activeEv.dockMaxBeam = src.dockMaxBeam;
+    activeEv.dockMaxDraft = src.dockMaxDraft;
+    activeEv.dockRegion = src.dockRegion;
+    activeEv.currency = src.currency || activeEv.currency;
+    saveState({ entity: activeEv.dockingCode, action: "COPY_YARD_PROFILE", details: `From ${src.dockingCode}` });
     notify(`Copied yard & envelope from ${src.dockingCode}.`, false);
     render();
   };
-  window.xerosPreviewVaultDoc = (docId) => { if (global.XerosDocs) global.XerosDocs.previewDoc(docId); };
-  window.xerosOpenRowDocs = (entityType, entityId, entityLabel, category, filterCategory) => {
-    if (global.XerosDocs && typeof global.XerosDocs.openRowDocsModal === "function") {
-      global.XerosDocs.openRowDocsModal({ entityType, entityId, entityLabel, category, filterCategory });
+
+  window.xerosClonePastJobs = (pastEventId, ev) => {
+    const clickEv = getClickEvent(ev);
+    const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null;
+    const activeEv = requireActiveEvent("cloning jobs", clickEv, anchor);
+    if (!activeEv || !getActivePerms().canDraftJobs) return;
+    const pastJobs = state.jobs.filter((j) => j.eventId === pastEventId);
+    if (!pastJobs.length) {
+      showClickWarning("Source docking event has 0 jobs to clone; add jobs there first.", anchor, clickEv);
+      return;
     }
+    pushUndoSnapshot();
+    pastJobs.forEach((pj) => {
+      const jobNumber = nextJobNumber();
+      const cloned = { ...pj, id: uid("JOB"), eventId: activeEv.id, jobNumber, revision: 1, awardedAmount: 0, scopeStatus: "Draft", executionStatus: "Planned", progressPct: 0, isBlocked: false, blockerReason: "" };
+      state.jobs.push(cloned);
+      state.jobRevisions.push(global.XerosLedger.snapshotJobRevision(cloned, [], [], "CLONED"));
+    });
+    saveState({ entity: activeEv.dockingCode, action: "CLONE_PRIOR_JOBS", details: `Cloned ${pastJobs.length} job(s)` });
+    navigate("scope");
   };
+
+  window.xerosPreviewVaultDoc = (docId) => { if (global.XerosDocs) global.XerosDocs.previewDoc(docId); };
   window.xerosAttachEntityDoc = (entityType, entityId, entityLabel, category) => {
     if (global.XerosDocs) global.XerosDocs.openAttachModal({ entityType, entityId, entityLabel, category });
   };
@@ -1568,19 +1635,6 @@
   window.xerosOpenInvoiceLetterhead = (invId) => { if (global.XerosDocs) global.XerosDocs.openLetterheadForInvoice(invId); };
   window.xerosOpenExportHub = () => { if (global.XerosDocs) global.XerosDocs.setActiveTab("export"); navigate("documents"); };
   window.xerosSetEventRegion = (region) => { const ev = getActiveEvent(); if (!ev || isReadOnlyRole()) return; pushUndoSnapshot(); ev.dockRegion = region; saveState({ entity: ev.dockingCode, action: "SET_DOCK_REGION", details: region }); render(); };
-  window.xerosClonePastJobs = (pastEventId) => {
-    const ev = requireActiveEvent("cloned jobs"); if (!ev || !getActivePerms().canDraftJobs) return;
-    const pastJobs = state.jobs.filter((j) => j.eventId === pastEventId); if (!pastJobs.length) return;
-    pushUndoSnapshot();
-    pastJobs.forEach((pj) => {
-      const jobNumber = nextJobNumber();
-      const cloned = { ...pj, id: uid("JOB"), eventId: ev.id, jobNumber, revision: 1, awardedAmount: 0, scopeStatus: "Draft", executionStatus: "Planned", progressPct: 0, isBlocked: false, blockerReason: "" };
-      state.jobs.push(cloned);
-      state.jobRevisions.push(global.XerosLedger.snapshotJobRevision(cloned, [], [], "CLONED"));
-    });
-    saveState({ entity: ev.dockingCode, action: "CLONE_PRIOR_JOBS", details: `Cloned ${pastJobs.length} job(s)` });
-    navigate("scope");
-  };
   window.xerosApplyDbPreset = (presetId) => {
     const found = (global.XerosConnector ? global.XerosConnector.DB_PRESETS : []).find((p) => p.id === presetId); if (!found) return;
     connConfig.presetId = found.id; connConfig.mode = found.mode; connConfig.syncMethod = found.syncMethod; connConfig.authHeaderName = found.authHeaderName;
@@ -1619,11 +1673,13 @@
     const res = global.XerosLedger.verifyAuditChain(state.auditLogs);
     notify(res.valid ? `Audit chain verified (${state.auditLogs.length}).` : `Broken: ${res.brokenIds.join(", ")}`, !res.valid);
   };
-  window.xerosPrintYardSpecPack = () => {
-    const ev = getActiveEvent();
+  window.xerosPrintYardSpecPack = (ev) => {
+    const clickEv = getClickEvent(ev);
+    const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null;
+    const activeEv = requireActiveEvent("printing a yard spec pack", clickEv, anchor);
     const ws = getActiveWorkspace();
-    if (!ev) return notify("No active docking event selected.", true);
-    const vessel = state.vessels.find((v) => v.id === ev.vesselId);
+    if (!activeEv) return;
+    const vessel = state.vessels.find((v) => v.id === activeEv.vesselId);
     const jobs = scoped("jobs");
     const rowsHtml = jobs.length
       ? jobs.map((j) => `
@@ -1642,7 +1698,7 @@
 <html>
 <head>
   <meta charset="UTF-8" />
-  <title>${esc(ev.dockingCode)} — Yard Specification Pack</title>
+  <title>${esc(activeEv.dockingCode)} — Yard Specification Pack</title>
   <style>
     body { font-family: Arial, sans-serif; padding: 28px; color: #0f1e29; background: #ffffff; margin: 0; font-size: 12.5px; }
     h2 { margin: 0 0 4px; color: #17586b; }
@@ -1654,11 +1710,11 @@
   </style>
 </head>
 <body>
-  <h2>${esc(ws.reportIdentity || "XEROS DOCKING OPS")} — ${esc(ev.dockingCode)}</h2>
+  <h2>${esc(ws.reportIdentity || "XEROS DOCKING OPS")} — ${esc(activeEv.dockingCode)}</h2>
   <div class="meta">
     Vessel: <strong>${esc(vessel ? vessel.name : "Unassigned")}</strong>  | 
-    Yard: <strong>${esc(ev.appointedYard || "Unassigned")}</strong>  | 
-    Berth: <strong>${esc(ev.dockBerth || "—")}</strong>  | 
+    Yard: <strong>${esc(activeEv.appointedYard || "Unassigned")}</strong>  | 
+    Berth: <strong>${esc(activeEv.dockBerth || "—")}</strong>  | 
     Jobs: <strong>${jobs.length}</strong>
   </div>
   <table>
@@ -1681,7 +1737,7 @@
 </html>`;
 
     if (global.XerosDocs && typeof global.XerosDocs.previewHtmlDocument === "function") {
-      global.XerosDocs.previewHtmlDocument(`${ev.dockingCode} — Yard Spec Pack`, html, `${ev.dockingCode}_Yard_Spec.html`);
+      global.XerosDocs.previewHtmlDocument(`${activeEv.dockingCode} — Yard Spec Pack`, html, `${activeEv.dockingCode}_Yard_Spec.html`);
     }
   };
   window.xerosSaveConnection = () => {
@@ -1741,30 +1797,30 @@
       }
     }]);
   };
-  window.xerosOpenMilestoneModal = () => { const ev = requireActiveEvent("milestone"); if (!ev) return; openModal("Set Milestone", `<div class="form-grid"><div class="field"><label>Type</label><select id="mMsType"><option>Arrival</option><option>Dock Entry</option><option>Undocking</option><option>Redelivery</option></select></div><div class="field"><label>Baseline</label><input id="mMsBase" type="date" /></div><div class="field"><label>Forecast</label><input id="mMsFore" type="date" /></div><div class="field"><label>Actual</label><input id="mMsAct" type="date" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { pushUndoSnapshot(); const t = byId("mMsType").value, ex = state.milestones.find((m) => m.eventId === ev.id && m.type === t), rec = { id: ex ? ex.id : uid("MS"), eventId: ev.id, type: t, baselineDate: byId("mMsBase").value, forecastDate: byId("mMsFore").value, actualDate: byId("mMsAct").value }; if (ex) Object.assign(ex, rec); else state.milestones.push(rec); saveState({ entity: "MILESTONE", action: "UPSERT", details: t }); closeModal(); render(); } }]); };
-  window.xerosOpenNominationModal = () => { const ev = requireActiveEvent("nomination"); if (!ev) return; openModal("Log Nomination", `<div class="form-grid"><div class="field"><label>Source</label><select id="mNomSrc"><option>Ship Defect</option><option>Survey Item</option><option>Owner Project</option></select></div><div class="field"><label>Tag</label><input id="mNomTag" type="text" /></div><div class="field" style="grid-column:1/-1;"><label>Description *</label><textarea id="mNomDesc" rows="3"></textarea></div></div>`, [{ label: "Save", primary: true, onClick: () => { const d = byId("mNomDesc").value.trim(); if (!d) return; pushUndoSnapshot(); state.nominations.push({ id: uid("NOM"), eventId: ev.id, sourceType: byId("mNomSrc").value, equipmentTag: byId("mNomTag").value.trim(), description: d, disposition: "Pending" }); saveState({ entity: "NOMINATION", action: "CREATE", details: d.slice(0, 40) }); closeModal(); render(); } }]); };
-  window.xerosOpenMergeNominationModal = (nomId) => { const nom = state.nominations.find((n) => n.id === nomId), jobs = scoped("jobs"); if (!nom || !jobs.length) return; openModal("Merge", `<select id="mMergeJob">${jobs.map((j) => `<option value="${esc(j.id)}">${esc(j.jobNumber)}</option>`).join("")}</select>`, [{ label: "Merge", primary: true, onClick: () => { const t = state.jobs.find((j) => j.id === byId("mMergeJob").value); pushUndoSnapshot(); nom.disposition = "Merged"; nom.mergedIntoJob = t.jobNumber; saveState({ entity: t.jobNumber, action: "MERGE_NOMINATION", details: nom.id }); closeModal(); render(); } }]); };
+  window.xerosOpenMilestoneModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("setting a milestone", clickEv, anchor); if (!activeEv) return; openModal("Set Milestone", `<div class="form-grid"><div class="field"><label>Type</label><select id="mMsType"><option>Arrival</option><option>Dock Entry</option><option>Undocking</option><option>Redelivery</option></select></div><div class="field"><label>Baseline</label><input id="mMsBase" type="date" /></div><div class="field"><label>Forecast</label><input id="mMsFore" type="date" /></div><div class="field"><label>Actual</label><input id="mMsAct" type="date" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { pushUndoSnapshot(); const t = byId("mMsType").value, ex = state.milestones.find((m) => m.eventId === activeEv.id && m.type === t), rec = { id: ex ? ex.id : uid("MS"), eventId: activeEv.id, type: t, baselineDate: byId("mMsBase").value, forecastDate: byId("mMsFore").value, actualDate: byId("mMsAct").value }; if (ex) Object.assign(ex, rec); else state.milestones.push(rec); saveState({ entity: "MILESTONE", action: "UPSERT", details: t }); closeModal(); render(); } }]); };
+  window.xerosOpenNominationModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("logging a nomination", clickEv, anchor); if (!activeEv) return; openModal("Log Nomination", `<div class="form-grid"><div class="field"><label>Source</label><select id="mNomSrc"><option>Ship Defect</option><option>Survey Item</option><option>Owner Project</option></select></div><div class="field"><label>Tag</label><input id="mNomTag" type="text" /></div><div class="field" style="grid-column:1/-1;"><label>Description *</label><textarea id="mNomDesc" rows="3"></textarea></div></div>`, [{ label: "Save", primary: true, onClick: () => { const d = byId("mNomDesc").value.trim(); if (!d) return; pushUndoSnapshot(); state.nominations.push({ id: uid("NOM"), eventId: activeEv.id, sourceType: byId("mNomSrc").value, equipmentTag: byId("mNomTag").value.trim(), description: d, disposition: "Pending" }); saveState({ entity: "NOMINATION", action: "CREATE", details: d.slice(0, 40) }); closeModal(); render(); } }]); };
+  window.xerosOpenMergeNominationModal = (nomId, ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const nom = state.nominations.find((n) => n.id === nomId), jobs = scoped("jobs"); if (!nom) return; if (!jobs.length) { showClickWarning("Create at least one job in the active event before merging a nomination.", anchor, clickEv); return; } openModal("Merge", `<select id="mMergeJob">${jobs.map((j) => `<option value="${esc(j.id)}">${esc(j.jobNumber)}</option>`).join("")}</select>`, [{ label: "Merge", primary: true, onClick: () => { const t = state.jobs.find((j) => j.id === byId("mMergeJob").value); pushUndoSnapshot(); nom.disposition = "Merged"; nom.mergedIntoJob = t.jobNumber; saveState({ entity: t.jobNumber, action: "MERGE_NOMINATION", details: nom.id }); closeModal(); render(); } }]); };
   window.xerosRejectNomination = (nomId) => { const nom = state.nominations.find((n) => n.id === nomId); if (!nom) return; pushUndoSnapshot(); nom.disposition = "Rejected"; saveState({ entity: "NOMINATION", action: "REJECT", details: nom.id }); render(); };
   window.xerosOpenDeferModal = (nomId) => { const nom = state.nominations.find((n) => n.id === nomId); if (!nom) return; openModal("Defer", `<div class="form-grid"><div class="field"><label>Owner *</label><input id="mDefOwn" type="text" /></div><div class="field"><label>Date *</label><input id="mDefDate" type="date" /></div><div class="field" style="grid-column:1/-1;"><label>Reason *</label><input id="mDefReason" type="text" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { pushUndoSnapshot(); Object.assign(nom, { disposition: "Deferred", deferOwner: byId("mDefOwn").value.trim(), deferReviewDate: byId("mDefDate").value, deferReason: byId("mDefReason").value.trim() }); saveState({ entity: "NOMINATION", action: "DEFER", details: nom.deferOwner }); closeModal(); render(); } }]); };
-  window.xerosPromoteNomination = (nomId) => { const nom = state.nominations.find((n) => n.id === nomId), ev = requireActiveEvent("nomination"); if (!nom || !ev) return; pushUndoSnapshot(); nom.disposition = "Included"; const jobNumber = nextJobNumber(), job = { id: uid("JOB"), eventId: ev.id, jobNumber, revision: 1, category: "General", title: nom.description, supplySplit: "Yard All", scopeStatus: "Draft", executionStatus: "Planned", progressPct: 0, isBlocked: false, instructionsPdf: null }; state.jobs.push(job); state.jobRevisions.push(global.XerosLedger.snapshotJobRevision(job, [], [], "PROMOTED")); saveState({ entity: jobNumber, action: "INCLUDE_NOMINATION", details: nom.description.slice(0, 40) }); render(); };
-  window.xerosOpenJobModal = () => { const ev = requireActiveEvent("job spec"); if (!ev) return; openModal("Create Job", `<div class="form-grid"><div class="field"><label>Job # *</label><input id="mJobNum" type="text" value="${esc(nextJobNumber())}" /></div><div class="field"><label>Category</label><select id="mJobCat"><option>Hull/Coating</option><option>Steel</option><option>Machinery</option><option>Electrical</option><option>General</option></select></div><div class="field"><label>Tag</label><input id="mJobTag" type="text" /></div><div class="field"><label>Supply Split</label><select id="mJobSplit"><option>Yard All</option><option>Owner Materials / Yard Labor</option><option>Owner All</option></select></div><div class="field" style="grid-column:1/-1;"><label>Title *</label><input id="mJobTitle" type="text" /></div></div>`, [{ label: "Create", primary: true, onClick: () => { const jobNumber = byId("mJobNum").value.trim(), title = byId("mJobTitle").value.trim(); if (!jobNumber || !title) return; pushUndoSnapshot(); const job = { id: uid("JOB"), eventId: ev.id, jobNumber, revision: 1, category: byId("mJobCat").value, equipmentTag: byId("mJobTag").value.trim(), title, supplySplit: byId("mJobSplit").value, internalEstimate: 0, awardedAmount: 0, scopeStatus: "Draft", executionStatus: "Planned", progressPct: 0, isBlocked: false, instructionsPdf: null }; state.jobs.push(job); state.jobRevisions.push(global.XerosLedger.snapshotJobRevision(job, [], [], activeRole)); saveState({ entity: jobNumber, action: "CREATE_SPEC", details: title }); closeModal(); render(); } }]); };
-  window.xerosAdvanceScope = (jobId) => { const job = state.jobs.find((j) => j.id === jobId), order = ["Draft", "Technical Review", "Approved", "Issued"], idx = job ? order.indexOf(job.scopeStatus) : -1; if (idx < 0 || idx === 3) return; if (order[idx + 1] === "Approved" && !getActivePerms().canApproveTechnical) return notify("Switch to Superintendent to approve.", true); pushUndoSnapshot(); job.scopeStatus = order[idx + 1]; saveState({ entity: job.jobNumber, action: "SCOPE_STATE", details: job.scopeStatus }); render(); };
+  window.xerosPromoteNomination = (nomId, ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const nom = state.nominations.find((n) => n.id === nomId), activeEv = requireActiveEvent("promoting a nomination", clickEv, anchor); if (!nom || !activeEv) return; pushUndoSnapshot(); nom.disposition = "Included"; const jobNumber = nextJobNumber(), job = { id: uid("JOB"), eventId: activeEv.id, jobNumber, revision: 1, category: "General", title: nom.description, supplySplit: "Yard All", scopeStatus: "Draft", executionStatus: "Planned", progressPct: 0, isBlocked: false, instructionsPdf: null }; state.jobs.push(job); state.jobRevisions.push(global.XerosLedger.snapshotJobRevision(job, [], [], "PROMOTED")); saveState({ entity: jobNumber, action: "INCLUDE_NOMINATION", details: nom.description.slice(0, 40) }); render(); };
+  window.xerosOpenJobModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("creating a job", clickEv, anchor); if (!activeEv) return; openModal("Create Job", `<div class="form-grid"><div class="field"><label>Job # *</label><input id="mJobNum" type="text" value="${esc(nextJobNumber())}" /></div><div class="field"><label>Category</label><select id="mJobCat"><option>Hull/Coating</option><option>Steel</option><option>Machinery</option><option>Electrical</option><option>General</option></select></div><div class="field"><label>Tag</label><input id="mJobTag" type="text" /></div><div class="field"><label>Supply Split</label><select id="mJobSplit"><option>Yard All</option><option>Owner Materials / Yard Labor</option><option>Owner All</option></select></div><div class="field" style="grid-column:1/-1;"><label>Title *</label><input id="mJobTitle" type="text" /></div></div>`, [{ label: "Create", primary: true, onClick: () => { const jobNumber = byId("mJobNum").value.trim(), title = byId("mJobTitle").value.trim(); if (!jobNumber || !title) return; pushUndoSnapshot(); const job = { id: uid("JOB"), eventId: activeEv.id, jobNumber, revision: 1, category: byId("mJobCat").value, equipmentTag: byId("mJobTag").value.trim(), title, supplySplit: byId("mJobSplit").value, internalEstimate: 0, awardedAmount: 0, scopeStatus: "Draft", executionStatus: "Planned", progressPct: 0, isBlocked: false, instructionsPdf: null }; state.jobs.push(job); state.jobRevisions.push(global.XerosLedger.snapshotJobRevision(job, [], [], activeRole)); saveState({ entity: jobNumber, action: "CREATE_SPEC", details: title }); closeModal(); render(); } }]); };
+  window.xerosAdvanceScope = (jobId, ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const job = state.jobs.find((j) => j.id === jobId), order = ["Draft", "Technical Review", "Approved", "Issued"], idx = job ? order.indexOf(job.scopeStatus) : -1; if (idx < 0 || idx === 3) return; if (order[idx + 1] === "Approved" && !getActivePerms().canApproveTechnical) { showClickWarning("Switch Role to Superintendent before approving a job spec.", anchor, clickEv); return; } pushUndoSnapshot(); job.scopeStatus = order[idx + 1]; saveState({ entity: job.jobNumber, action: "SCOPE_STATE", details: job.scopeStatus }); render(); };
   window.xerosOpenNewRevisionModal = (jobId) => { const job = state.jobs.find((j) => j.id === jobId); if (!job) return; openModal(`New Rev — ${job.jobNumber}`, `<textarea id="mRevTitle" rows="3" style="width:100%;">${esc(job.title)}</textarea>`, [{ label: "Save Rev", primary: true, onClick: () => { pushUndoSnapshot(); job.revision = (Number(job.revision) || 1) + 1; job.title = byId("mRevTitle").value.trim() || job.title; job.scopeStatus = "Draft"; state.jobRevisions.push(global.XerosLedger.snapshotJobRevision(job, [], [], activeRole)); saveState({ entity: job.jobNumber, action: "FREEZE_NEW_REV", details: `Rev ${job.revision}` }); closeModal(); render(); } }]); };
-  window.xerosOpenBidModal = () => { const ev = requireActiveEvent("yard bid"); if (!ev) return; openModal("Record Yard Bid", `<div class="form-grid"><div class="field"><label>Yard *</label><input id="mBidYard" type="text" /></div><div class="field"><label>Days</label><input id="mBidDays" type="number" value="15" /></div><div class="field"><label>Base *</label><input id="mBidBase" type="number" /></div><div class="field"><label>Staging Adj.</label><input id="mBidStage" type="number" value="0" /></div><div class="field"><label>Incomplete?</label><select id="mBidBlank"><option value="no">No</option><option value="yes">Yes</option></select></div></div>`, [{ label: "Save", primary: true, onClick: () => { const yardName = byId("mBidYard").value.trim(); if (!yardName) return; const base = +byId("mBidBase").value || 0, stg = +byId("mBidStage").value || 0; pushUndoSnapshot(); state.bids.push({ id: uid("BID"), eventId: ev.id, yardName, dockDays: +byId("mBidDays").value || 0, baseSubtotal: base, stagingAdjustment: stg, quotedTotalBase: base + stg, exchangeRate: 1, hasBlankLines: byId("mBidBlank").value === "yes" }); saveState({ entity: "BID", action: "RECORD_BID", details: yardName }); closeModal(); render(); } }]); };
-  window.xerosAwardBid = (bidId) => { const bid = state.bids.find((b) => b.id === bidId), ev = getActiveEvent(); if (!bid || !ev || bid.hasBlankLines) return; const auth = checkMandate(bid.quotedTotalBase, bid.quotedTotalBase); if (!auth.allowed) return notify(auth.reason, true); pushUndoSnapshot(); ev.appointedYard = bid.yardName; scoped("jobs").forEach((j) => { j.awardedAmount = (Number(bid.quotedTotalBase) || 0) / Math.max(1, scoped("jobs").length); }); saveState({ entity: ev.dockingCode, action: "AWARD_BASELINE", details: bid.yardName }); render(); };
-  window.xerosOpenVariationModal = () => { const ev = requireActiveEvent("variation"); if (!ev) return; openModal("Raise Variation", `<div class="form-grid"><div class="field"><label>VO #</label><input id="mVoNum" type="text" value="VO-${String(scoped("variations").length + 1).padStart(3, "0")}" /></div><div class="field"><label>Job #</label><select id="mVoJob">${scoped("jobs").map((j) => `<option>${esc(j.jobNumber)}</option>`).join("")}</select></div>${canViewCommercials() ? `<div class="field"><label>Cost Delta</label><input id="mVoCost" type="number" /></div>` : ""}<div class="field" style="grid-column:1/-1;"><label>Description *</label><input id="mVoDesc" type="text" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { const d = byId("mVoDesc").value.trim(); if (!d) return; pushUndoSnapshot(); state.variations.push({ id: uid("VO"), eventId: ev.id, voNumber: byId("mVoNum").value.trim(), jobNumber: byId("mVoJob").value, voType: "Addition", costDelta: byId("mVoCost") ? (+byId("mVoCost").value || 0) : 0, daysDelta: 0, description: d, status: "Reviewed" }); saveState({ entity: byId("mVoNum").value.trim(), action: "RAISE_VO", details: d }); closeModal(); render(); } }]); };
-  window.xerosApproveVariation = (voId) => { const vo = state.variations.find((v) => v.id === voId); if (!vo || vo.status === "Reconciled") return; const auth = checkMandate(vo.costDelta, vo.costDelta); if (!auth.allowed) return notify(auth.reason, true); pushUndoSnapshot(); vo.status = vo.status === "Reviewed" ? "Approved" : vo.status === "Approved" ? "Instructed" : "Reconciled"; saveState({ entity: vo.voNumber, action: "VO_APPROVAL", details: vo.status }); render(); };
+  window.xerosOpenBidModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("recording a yard bid", clickEv, anchor); if (!activeEv) return; openModal("Record Yard Bid", `<div class="form-grid"><div class="field"><label>Yard *</label><input id="mBidYard" type="text" /></div><div class="field"><label>Days</label><input id="mBidDays" type="number" value="15" /></div><div class="field"><label>Base *</label><input id="mBidBase" type="number" /></div><div class="field"><label>Staging Adj.</label><input id="mBidStage" type="number" value="0" /></div><div class="field"><label>Incomplete?</label><select id="mBidBlank"><option value="no">No</option><option value="yes">Yes</option></select></div></div>`, [{ label: "Save", primary: true, onClick: () => { const yardName = byId("mBidYard").value.trim(); if (!yardName) return; const base = +byId("mBidBase").value || 0, stg = +byId("mBidStage").value || 0; pushUndoSnapshot(); state.bids.push({ id: uid("BID"), eventId: activeEv.id, yardName, dockDays: +byId("mBidDays").value || 0, baseSubtotal: base, stagingAdjustment: stg, quotedTotalBase: base + stg, exchangeRate: 1, hasBlankLines: byId("mBidBlank").value === "yes" }); saveState({ entity: "BID", action: "RECORD_BID", details: yardName }); closeModal(); render(); } }]); };
+  window.xerosAwardBid = (bidId, ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const bid = state.bids.find((b) => b.id === bidId), activeEv = getActiveEvent(); if (!bid || !activeEv) return; if (bid.hasBlankLines) { showClickWarning("Bid has blank/incomplete pricing lines; complete all lines before awarding.", anchor, clickEv); return; } const auth = checkMandate(bid.quotedTotalBase, bid.quotedTotalBase); if (!auth.allowed) { showClickWarning(auth.reason || "Approval mandate limit exceeded for this award.", anchor, clickEv); return; } pushUndoSnapshot(); activeEv.appointedYard = bid.yardName; scoped("jobs").forEach((j) => { j.awardedAmount = (Number(bid.quotedTotalBase) || 0) / Math.max(1, scoped("jobs").length); }); saveState({ entity: activeEv.dockingCode, action: "AWARD_BASELINE", details: bid.yardName }); render(); };
+  window.xerosOpenVariationModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("raising a variation", clickEv, anchor); if (!activeEv) return; openModal("Raise Variation", `<div class="form-grid"><div class="field"><label>VO #</label><input id="mVoNum" type="text" value="VO-${String(scoped("variations").length + 1).padStart(3, "0")}" /></div><div class="field"><label>Job #</label><select id="mVoJob">${scoped("jobs").map((j) => `<option>${esc(j.jobNumber)}</option>`).join("")}</select></div>${canViewCommercials() ? `<div class="field"><label>Cost Delta</label><input id="mVoCost" type="number" /></div>` : ""}<div class="field" style="grid-column:1/-1;"><label>Description *</label><input id="mVoDesc" type="text" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { const d = byId("mVoDesc").value.trim(); if (!d) return; pushUndoSnapshot(); state.variations.push({ id: uid("VO"), eventId: activeEv.id, voNumber: byId("mVoNum").value.trim(), jobNumber: byId("mVoJob").value, voType: "Addition", costDelta: byId("mVoCost") ? (+byId("mVoCost").value || 0) : 0, daysDelta: 0, description: d, status: "Reviewed" }); saveState({ entity: byId("mVoNum").value.trim(), action: "RAISE_VO", details: d }); closeModal(); render(); } }]); };
+  window.xerosApproveVariation = (voId, ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const vo = state.variations.find((v) => v.id === voId); if (!vo || vo.status === "Reconciled") return; const auth = checkMandate(vo.costDelta, vo.costDelta); if (!auth.allowed) { showClickWarning(auth.reason || "VO cost exceeds your approval mandate limit.", anchor, clickEv); return; } pushUndoSnapshot(); vo.status = vo.status === "Reviewed" ? "Approved" : vo.status === "Approved" ? "Instructed" : "Reconciled"; saveState({ entity: vo.voNumber, action: "VO_APPROVAL", details: vo.status }); render(); };
   window.xerosEditVariationModal = (voId) => { const vo = state.variations.find((v) => v.id === voId); if (!vo) return; openModal(`Edit ${vo.voNumber}`, `<div class="form-grid">${canViewCommercials() ? `<div class="field"><label>Cost</label><input id="mVoEditCost" type="number" value="${esc(vo.costDelta)}" /></div>` : ""}<div class="field"><label>Days</label><input id="mVoEditDays" type="number" value="${esc(vo.daysDelta || 0)}" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { const nc = byId("mVoEditCost") ? (+byId("mVoEditCost").value || 0) : vo.costDelta, nd = +byId("mVoEditDays").value || 0; const inv = global.XerosRules.shouldInvalidateVariationApproval(vo, nc, nd); pushUndoSnapshot(); vo.costDelta = nc; vo.daysDelta = nd; if (inv) vo.status = "Reviewed"; saveState({ entity: vo.voNumber, action: "EDIT_VO", details: `${nc}` }); closeModal(); render(); } }]); };
-  window.xerosOpenInvoiceModal = () => { const ev = requireActiveEvent("invoice"); if (!ev || !canViewCommercials()) return; openModal("Create Invoice", `<div class="form-grid"><div class="field"><label>Invoice # *</label><input id="mInvNum" type="text" /></div><div class="field"><label>Net *</label><input id="mInvNet" type="number" /></div><div class="field"><label>Allocated *</label><input id="mInvAlloc" type="number" /></div><div class="field"><label>Disputed</label><input id="mInvDisp" type="number" value="0" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { const n = byId("mInvNum").value.trim(); if (!n) return; pushUndoSnapshot(); state.invoices.push({ id: uid("INV"), eventId: ev.id, invoiceNumber: n, invoiceType: "Progress Invoice", netAmount: +byId("mInvNet").value || 0, allocatedAmount: +byId("mInvAlloc").value || 0, disputedAmount: +byId("mInvDisp").value || 0, retentionAmount: 0, creditOffset: 0, status: "Reconciling", vaultDocId: "" }); saveState({ entity: n, action: "LOG_INVOICE", details: n }); closeModal(); render(); } }]); };
-  window.xerosApproveInvoice = (invId) => { const inv = state.invoices.find((i) => i.id === invId); if (!inv || !global.XerosLedger.reconcileInvoiceLines(inv).isBalanced) return notify("Variance must be 0.00.", true); pushUndoSnapshot(); inv.status = "Approved for Payment"; saveState({ entity: inv.invoiceNumber, action: "APPROVE_PAYMENT", details: `${inv.allocatedAmount}` }); render(); };
-  window.xerosOpenReadinessModal = () => { const ev = requireActiveEvent("readiness check"); if (!ev) return; openModal("Log Readiness Check", `<div class="form-grid"><div class="field"><label>Type</label><input id="mRdType" type="text" value="Gas-Free Certificate" /></div><div class="field"><label>Ref</label><input id="mRdRef" type="text" /></div><div class="field"><label>Valid Until</label><input id="mRdValid" type="date" /></div><div class="field"><label>Status</label><select id="mRdStatus"><option>Cleared</option><option>Expired</option><option>Withdrawn</option></select></div></div>`, [{ label: "Save", primary: true, onClick: () => { pushUndoSnapshot(); state.readiness.push({ id: uid("RDY"), eventId: ev.id, checkType: byId("mRdType").value.trim(), permitRef: byId("mRdRef").value.trim(), validUntil: byId("mRdValid").value, status: byId("mRdStatus").value, applicable: true }); saveState({ entity: "READINESS", action: "LOG_CHECK", details: byId("mRdType").value.trim() }); closeModal(); render(); } }]); };
+  window.xerosOpenInvoiceModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("logging an invoice", clickEv, anchor); if (!activeEv || !canViewCommercials()) return; openModal("Create Invoice", `<div class="form-grid"><div class="field"><label>Invoice # *</label><input id="mInvNum" type="text" /></div><div class="field"><label>Net *</label><input id="mInvNet" type="number" /></div><div class="field"><label>Allocated *</label><input id="mInvAlloc" type="number" /></div><div class="field"><label>Disputed</label><input id="mInvDisp" type="number" value="0" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { const n = byId("mInvNum").value.trim(); if (!n) return; pushUndoSnapshot(); state.invoices.push({ id: uid("INV"), eventId: activeEv.id, invoiceNumber: n, invoiceType: "Progress Invoice", netAmount: +byId("mInvNet").value || 0, allocatedAmount: +byId("mInvAlloc").value || 0, disputedAmount: +byId("mInvDisp").value || 0, retentionAmount: 0, creditOffset: 0, status: "Reconciling", vaultDocId: "" }); saveState({ entity: n, action: "LOG_INVOICE", details: n }); closeModal(); render(); } }]); };
+  window.xerosApproveInvoice = (invId, ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const inv = state.invoices.find((i) => i.id === invId); if (!inv) return; const rec = global.XerosLedger ? global.XerosLedger.reconcileInvoiceLines(inv) : { isBalanced: true, unallocatedVariance: 0 }; if (!rec.isBalanced) { showClickWarning(`Invoice variance is ${rec.unallocatedVariance}; reconcile allocations to 0.00 before approving.`, anchor, clickEv); return; } if (inv.status === "Approved for Payment") { showClickWarning("Invoice is already approved for payment.", anchor, clickEv); return; } pushUndoSnapshot(); inv.status = "Approved for Payment"; saveState({ entity: inv.invoiceNumber, action: "APPROVE_PAYMENT", details: `${inv.allocatedAmount}` }); render(); };
+  window.xerosOpenReadinessModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("logging a readiness check", clickEv, anchor); if (!activeEv) return; openModal("Log Readiness Check", `<div class="form-grid"><div class="field"><label>Type</label><input id="mRdType" type="text" value="Gas-Free Certificate" /></div><div class="field"><label>Ref</label><input id="mRdRef" type="text" /></div><div class="field"><label>Valid Until</label><input id="mRdValid" type="date" /></div><div class="field"><label>Status</label><select id="mRdStatus"><option>Cleared</option><option>Expired</option><option>Withdrawn</option></select></div></div>`, [{ label: "Save", primary: true, onClick: () => { pushUndoSnapshot(); state.readiness.push({ id: uid("RDY"), eventId: activeEv.id, checkType: byId("mRdType").value.trim(), permitRef: byId("mRdRef").value.trim(), validUntil: byId("mRdValid").value, status: byId("mRdStatus").value, applicable: true }); saveState({ entity: "READINESS", action: "LOG_CHECK", details: byId("mRdType").value.trim() }); closeModal(); render(); } }]); };
   window.xerosReplaceReadinessModal = (rdyId) => { const oldR = state.readiness.find((r) => r.id === rdyId); if (!oldR) return; openModal("Renew Permit", `<div class="form-grid"><div class="field"><label>Ref *</label><input id="mRnRef" type="text" value="${esc(oldR.permitRef || "")}-R2" /></div><div class="field"><label>Valid *</label><input id="mRnValid" type="date" /></div></div>`, [{ label: "Renew", primary: true, onClick: () => { pushUndoSnapshot(); oldR.applicable = false; oldR.status = "Superseded"; state.readiness.push({ id: uid("RDY"), eventId: oldR.eventId, certCode: oldR.certCode || "", checkType: oldR.checkType, permitRef: byId("mRnRef").value.trim(), validUntil: byId("mRnValid").value, status: "Cleared", applicable: true }); saveState({ entity: "READINESS", action: "RENEW_PERMIT", details: byId("mRnRef").value.trim() }); closeModal(); render(); } }]); };
-  window.xerosOpenMaterialModal = () => { const ev = requireActiveEvent("material"); if (!ev) return; openModal("Track Material", `<div class="form-grid"><div class="field"><label>Job #</label><input id="mMatJob" type="text" /></div><div class="field"><label>Item *</label><input id="mMatName" type="text" /></div><div class="field"><label>Req</label><input id="mMatReq" type="number" value="1" /></div><div class="field"><label>Rcvd</label><input id="mMatRcv" type="number" value="0" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { const name = byId("mMatName").value.trim(); if (!name) return; pushUndoSnapshot(); state.materials.push({ id: uid("MAT"), eventId: ev.id, jobNumber: byId("mMatJob").value.trim(), supplyOwner: "Owner Supply", itemName: name, qtyRequired: +byId("mMatReq").value || 1, qtyReceived: +byId("mMatRcv").value || 0, status: "Ordered" }); saveState({ entity: "MATERIAL", action: "LOG", details: name }); closeModal(); render(); } }]); };
-  window.xerosOpenActivityModal = () => { const ev = requireActiveEvent("activity"); if (!ev) return; openModal("Add Activity", `<div class="form-grid"><div class="field"><label>Job #</label><input id="mActJob" type="text" /></div><div class="field"><label>Title *</label><input id="mActTitle" type="text" /></div><div class="field"><label>Days</label><input id="mActDur" type="number" value="1" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { const t = byId("mActTitle").value.trim(); if (!t) return; pushUndoSnapshot(); state.activities.push({ id: uid("ACT"), eventId: ev.id, jobNumber: byId("mActJob").value.trim(), title: t, durationDays: +byId("mActDur").value || 1, predecessorId: "", owner: "Yard" }); saveState({ entity: "ACT", action: "ADD_ACTIVITY", details: t }); closeModal(); render(); } }]); };
-  window.xerosOpenInspectionModal = () => { const ev = requireActiveEvent("inspection"); if (!ev) return; openModal("Log Inspection", `<div class="form-grid"><div class="field"><label>Job #</label><select id="mInsJob">${scoped("jobs").map((j) => `<option>${esc(j.jobNumber)}</option>`).join("")}</select></div><div class="field"><label>Criterion *</label><input id="mInsCrit" type="text" /></div><div class="field"><label>Result</label><select id="mInsRes"><option>Passed</option><option>Failed</option></select></div></div>`, [{ label: "Save", primary: true, onClick: () => { const c = byId("mInsCrit").value.trim(); if (!c) return; pushUndoSnapshot(); state.inspections.push({ id: uid("TST"), eventId: ev.id, jobNumber: byId("mInsJob").value, attempt: 1, criterion: c, result: byId("mInsRes").value }); saveState({ entity: "TEST", action: "LOG", details: c }); closeModal(); render(); } }]); };
+  window.xerosOpenMaterialModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("tracking material", clickEv, anchor); if (!activeEv) return; openModal("Track Material", `<div class="form-grid"><div class="field"><label>Job #</label><input id="mMatJob" type="text" /></div><div class="field"><label>Item *</label><input id="mMatName" type="text" /></div><div class="field"><label>Req</label><input id="mMatReq" type="number" value="1" /></div><div class="field"><label>Rcvd</label><input id="mMatRcv" type="number" value="0" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { const name = byId("mMatName").value.trim(); if (!name) return; pushUndoSnapshot(); state.materials.push({ id: uid("MAT"), eventId: activeEv.id, jobNumber: byId("mMatJob").value.trim(), supplyOwner: "Owner Supply", itemName: name, qtyRequired: +byId("mMatReq").value || 1, qtyReceived: +byId("mMatRcv").value || 0, status: "Ordered" }); saveState({ entity: "MATERIAL", action: "LOG", details: name }); closeModal(); render(); } }]); };
+  window.xerosOpenActivityModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("adding an activity", clickEv, anchor); if (!activeEv) return; openModal("Add Activity", `<div class="form-grid"><div class="field"><label>Job #</label><input id="mActJob" type="text" /></div><div class="field"><label>Title *</label><input id="mActTitle" type="text" /></div><div class="field"><label>Days</label><input id="mActDur" type="number" value="1" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { const t = byId("mActTitle").value.trim(); if (!t) return; pushUndoSnapshot(); state.activities.push({ id: uid("ACT"), eventId: activeEv.id, jobNumber: byId("mActJob").value.trim(), title: t, durationDays: +byId("mActDur").value || 1, predecessorId: "", owner: "Yard" }); saveState({ entity: "ACT", action: "ADD_ACTIVITY", details: t }); closeModal(); render(); } }]); };
+  window.xerosOpenInspectionModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("logging an inspection", clickEv, anchor); if (!activeEv) return; openModal("Log Inspection", `<div class="form-grid"><div class="field"><label>Job #</label><select id="mInsJob">${scoped("jobs").map((j) => `<option>${esc(j.jobNumber)}</option>`).join("")}</select></div><div class="field"><label>Criterion *</label><input id="mInsCrit" type="text" /></div><div class="field"><label>Result</label><select id="mInsRes"><option>Passed</option><option>Failed</option></select></div></div>`, [{ label: "Save", primary: true, onClick: () => { const c = byId("mInsCrit").value.trim(); if (!c) return; pushUndoSnapshot(); state.inspections.push({ id: uid("TST"), eventId: activeEv.id, jobNumber: byId("mInsJob").value, attempt: 1, criterion: c, result: byId("mInsRes").value }); saveState({ entity: "TEST", action: "LOG", details: c }); closeModal(); render(); } }]); };
   window.xerosOpenProgressModal = (jobId) => { const job = state.jobs.find((j) => j.id === jobId); if (!job) return; openModal(`Progress ${job.jobNumber}`, `<div class="form-grid"><div class="field"><label>State</label><select id="mPrgState"><option>Planned</option><option>Released</option><option>In Progress</option><option>Reported Complete</option></select></div><div class="field"><label>%</label><input id="mPrgPct" type="number" value="${esc(job.progressPct || 0)}" /></div><div class="field"><label>Blocked?</label><select id="mPrgBlk"><option value="no">No</option><option value="yes">Yes</option></select></div><div class="field"><label>Reason</label><input id="mPrgReason" type="text" value="${esc(job.blockerReason || "")}" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { pushUndoSnapshot(); job.executionStatus = byId("mPrgState").value; job.progressPct = +byId("mPrgPct").value || 0; job.isBlocked = byId("mPrgBlk").value === "yes"; job.blockerReason = byId("mPrgReason").value.trim(); saveState({ entity: job.jobNumber, action: "EXEC_UPDATE", details: job.executionStatus }); closeModal(); render(); } }]); };
-  window.xerosAcceptJob = (jobId) => { const job = state.jobs.find((j) => j.id === jobId); if (!job) return; pushUndoSnapshot(); job.executionStatus = "Owner Accepted"; job.progressPct = 100; job.isBlocked = false; saveState({ entity: job.jobNumber, action: "OWNER_ACCEPT", details: "Accepted" }); render(); };
-  window.xerosOpenPunchModal = () => { const ev = requireActiveEvent("punch"); if (!ev) return; openModal("Add Punch", `<div class="form-grid"><div class="field"><label>Type</label><select id="mPnType"><option>Carryover Punch Item</option><option>Warranty Claim</option></select></div><div class="field"><label>Owner *</label><input id="mPnOwn" type="text" /></div><div class="field"><label>Due *</label><input id="mPnDate" type="date" /></div><div class="field" style="grid-column:1/-1;"><label>Desc *</label><input id="mPnDesc" type="text" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { pushUndoSnapshot(); state.punchWarranty.push({ id: uid("PNW"), eventId: ev.id, recordType: byId("mPnType").value, owner: byId("mPnOwn").value.trim(), dueDate: byId("mPnDate").value, description: byId("mPnDesc").value.trim(), status: "Open" }); saveState({ entity: "PUNCH_WARRANTY", action: "CREATE", details: byId("mPnDesc").value.trim() }); closeModal(); render(); } }]); };
+  window.xerosAcceptJob = (jobId, ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const job = state.jobs.find((j) => j.id === jobId); if (!job) return; const suspended = hasSuspendedReadiness(job.eventId, job.jobNumber); if (suspended) { showClickWarning(`Permit expired/suspended for ${job.jobNumber}; renew readiness certificate before accepting.`, anchor, clickEv); return; } pushUndoSnapshot(); job.executionStatus = "Owner Accepted"; job.progressPct = 100; job.isBlocked = false; saveState({ entity: job.jobNumber, action: "OWNER_ACCEPT", details: "Accepted" }); render(); };
+  window.xerosOpenPunchModal = (ev) => { const clickEv = getClickEvent(ev); const anchor = clickEv && clickEv.target ? clickEv.target.closest("button") : null; const activeEv = requireActiveEvent("adding a punch item", clickEv, anchor); if (!activeEv) return; openModal("Add Punch", `<div class="form-grid"><div class="field"><label>Type</label><select id="mPnType"><option>Carryover Punch Item</option><option>Warranty Claim</option></select></div><div class="field"><label>Owner *</label><input id="mPnOwn" type="text" /></div><div class="field"><label>Due *</label><input id="mPnDate" type="date" /></div><div class="field" style="grid-column:1/-1;"><label>Desc *</label><input id="mPnDesc" type="text" /></div></div>`, [{ label: "Save", primary: true, onClick: () => { pushUndoSnapshot(); state.punchWarranty.push({ id: uid("PNW"), eventId: activeEv.id, recordType: byId("mPnType").value, owner: byId("mPnOwn").value.trim(), dueDate: byId("mPnDate").value, description: byId("mPnDesc").value.trim(), status: "Open" }); saveState({ entity: "PUNCH_WARRANTY", action: "CREATE", details: byId("mPnDesc").value.trim() }); closeModal(); render(); } }]); };
   window.xerosClosePunch = (id) => { const item = state.punchWarranty.find((p) => p.id === id); if (!item) return; pushUndoSnapshot(); item.status = "Verified Closed"; saveState({ entity: "PUNCH_WARRANTY", action: "CLOSE", details: item.description }); render(); };
 
   /* -------------------- Render Loop & Safe Global Event Wiring -------------------- */
@@ -1862,6 +1918,7 @@
     openModal,
     closeModal,
     notify,
+    showClickWarning,
     openJobWorkspace,
     openOfflineQueueModal,
     setRole: (r) => {
