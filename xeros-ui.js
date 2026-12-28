@@ -1,6 +1,6 @@
 /* Xeros Docking OS — Unified UI Controller & Liquid-Glass Dropdowns (xeros-ui.js)
    Login gate, collapsible sidebar drawer, Universal Frosted Liquid-Glass Select (XerosGlassSelect),
-   strict role/scope isolation, Admin Users/Workspaces, Work Library, Clarifications/Addenda,
+   strict role/scope isolation, Admin Users/Workspaces, Clarifications/Addenda,
    Daily Reports, Tanker/Survey Workflows & Enlarged Demo Extras. */
 
 (function (global) {
@@ -54,10 +54,6 @@
   function getActiveEventId() {
     var sel = document.getElementById("activeEventSelect");
     return sel ? sel.value : "";
-  }
-
-  function getAppState() {
-    return global.XerosApp && typeof global.XerosApp.getState === "function" ? global.XerosApp.getState() : null;
   }
 
   function showBanner(msg, isError) {
@@ -341,12 +337,11 @@
     try {
       var parsed = JSON.parse(localStorage.getItem(libStoreKey()) || "{}");
       return {
-        templates: Array.isArray(parsed.templates) ? parsed.templates : [],
         clarifications: Array.isArray(parsed.clarifications) ? parsed.clarifications : [],
         addenda: Array.isArray(parsed.addenda) ? parsed.addenda : []
       };
     } catch (e) {
-      return { templates: [], clarifications: [], addenda: [] };
+      return { clarifications: [], addenda: [] };
     }
   }
 
@@ -375,12 +370,6 @@
   function seedDemoExtras() {
     var eActive = "EVT-DEMO-01";
     saveLibStore({
-      templates: [
-        { id: "TPL-D1", code: "TPL-001", version: 2, category: "Hull/Coating", vesselPackage: "Product Tanker", supplySplit: "Yard All", title: "Underwater Hull HP Wash, SA 2.5 Spot Blast & Silicone Anti-Fouling", scopeText: "Include full dock bottom staging, salt test (<30 mg/m2), DFT readings witnessed by paint rep.", complianceTags: "ISO-8501, AFS", createdAt: new Date().toISOString() },
-        { id: "TPL-D2", code: "TPL-002", version: 1, category: "Machinery", vesselPackage: "All Vessels", supplySplit: "Owner Materials / Yard Labor", title: "Sea Chest Grating Removal, Cleaning & Shipside Valve Overhaul", scopeText: "Lap seats, renew gaskets/bolts, hydro test to 1.5x WP in presence of Class Surveyor.", complianceTags: "Class, ISO-9001", createdAt: new Date().toISOString() },
-        { id: "TPL-D3", code: "TPL-003", version: 1, category: "Machinery", vesselPackage: "Tanker / Bulk", supplySplit: "Owner Materials / Yard Labor", title: "Tailshaft Withdrawal, Sterntube Seal Renewal & Rudder Clearances", scopeText: "Take poker gauge & pintle clearances before/after dismantling; dye-check cone.", complianceTags: "Special Survey", createdAt: new Date().toISOString() },
-        { id: "TPL-D4", code: "TPL-004", version: 1, category: "Steel", vesselPackage: "Tanker ESP", supplySplit: "Yard All", title: "Cargo Oil Tank (COT) Close-Up ESP Survey & UT Thickness Gauging", scopeText: "Provide raft/staging access, approved UTM operator, and grade AH36 renewal rate per kg.", complianceTags: "IACS UR Z10", createdAt: new Date().toISOString() }
-      ],
       clarifications: [
         { id: "CLQ-D1", eventId: eActive, ref: "CLQ-001", jobNumber: "J-043", visibility: "All Yards", yardName: "All Participating Yards", dueDate: "2026-11-25", query: "Confirm whether high-pressure washing & anti-fouling staging is included in J-043 lump sum.", answer: "Confirmed: All dock floor staging, cherry pickers, and disposal of blast grit must be included in J-043.", createdAt: "2026-11-22T08:00:00.000Z", answeredAt: "2026-11-23T10:15:00.000Z" },
         { id: "CLQ-D2", eventId: eActive, ref: "CLQ-002", jobNumber: "J-042", visibility: "Single Yard", yardName: "Drydock World Coastal Yard", dueDate: "2026-11-27", query: "Will owner deliver Viton seal kit before vessel enters Graving Dock 2?", answer: "Partial kit (1 of 2) delivered; balance ETA 2026-12-29 via air freight.", createdAt: "2026-11-24T09:00:00.000Z", answeredAt: "2026-11-25T14:20:00.000Z" },
@@ -893,109 +882,6 @@
     }
   }
 
-  /* -------------------- Work Library Templates -------------------- */
-  function buildWorkLibrarySection(role, perms) {
-    var store = loadLibStore();
-    var templates = store.templates;
-    var activeEvId = getActiveEventId();
-    var canManage = (!perms.readOnly && Boolean(perms.canDraftJobs)) || role === "Administrator and auditor";
-    var canCopy = !perms.readOnly && Boolean(perms.canDraftJobs) && Boolean(activeEvId);
-
-    var wrap = document.createElement("div");
-    wrap.id = "xerosWorkLibrarySection";
-    wrap.className = "table-wrap";
-    wrap.innerHTML =
-      '<div class="table-toolbar">' +
-        "<strong>Work Library Templates (" + templates.length + ")</strong>" +
-        (canManage ? '<button class="btn btn-sm" id="xerosAddTemplateBtn" type="button">+ New Template</button>' : "") +
-      "</div>" +
-      (!templates.length
-        ? '<div class="empty-state">No reusable templates saved yet.</div>'
-        : "<table><thead><tr><th>Code / Ver</th><th>Category / Package</th><th>Scope Text</th><th>Supply & Standards</th><th>Actions</th></tr></thead><tbody>" +
-          templates.map(function (t) {
-            return "<tr>" +
-              '<td class="mono"><strong>' + esc(t.code) + '</strong><div style="color:var(--text-muted);font-size:11px;">v' + esc(t.version || 1) + "</div></td>" +
-              "<td><strong>" + esc(t.category) + '</strong><div style="color:var(--text-muted);font-size:11.5px;">' + esc(t.vesselPackage || "All Vessels") + "</div></td>" +
-              "<td><strong>" + esc(t.title) + '</strong><div style="color:var(--text-muted);font-size:11.5px;">' + esc(t.scopeText || "") + "</div></td>" +
-              "<td>" + esc(t.supplySplit || "Yard All") + '<div class="mono" style="color:var(--text-muted);font-size:11px;">' + esc(t.complianceTags || "—") + "</div></td>" +
-              '<td style="white-space:nowrap;">' +
-                (canCopy ? '<button class="btn btn-primary btn-droplet btn-sm" type="button" data-lib-copy="' + esc(t.id) + '">Copy to Event</button> ' : "") +
-                (canManage ? '<button class="btn btn-sm" type="button" data-lib-edit="' + esc(t.id) + '">Update</button>' : "—") +
-              "</td>" +
-            "</tr>";
-          }).join("") +
-          "</tbody></table>");
-
-    var addBtn = wrap.querySelector("#xerosAddTemplateBtn");
-    if (addBtn) addBtn.addEventListener("click", function () { openTemplateModal(null); });
-    wrap.querySelectorAll("[data-lib-copy]").forEach(function (b) { b.addEventListener("click", function () { copyTemplateToEvent(b.getAttribute("data-lib-copy")); }); });
-    wrap.querySelectorAll("[data-lib-edit]").forEach(function (b) { b.addEventListener("click", function () { openTemplateModal(b.getAttribute("data-lib-edit")); }); });
-    return wrap;
-  }
-
-  function openTemplateModal(templateId) {
-    var store = loadLibStore();
-    var ex = templateId ? store.templates.find(function (t) { return t.id === templateId; }) : null;
-    var nextCode = ex ? ex.code : "TPL-" + String(store.templates.length + 1).padStart(3, "0");
-    var html =
-      '<div class="form-grid">' +
-        '<div class="field"><label>Template Code *</label><input id="libCode" type="text" value="' + esc(nextCode) + '" /></div>' +
-        '<div class="field"><label>Category</label><select id="libCat">' +
-          ["General Services", "Hull/Coating", "Steel", "Deck", "Machinery", "Electrical", "Automation", "Survey"].map(function (c) {
-            return "<option" + (ex && ex.category === c ? " selected" : "") + ">" + c + "</option>";
-          }).join("") +
-        "</select></div>" +
-        '<div class="field"><label>Vessel Package</label><input id="libPkg" type="text" value="' + esc(ex ? ex.vesselPackage : "All Vessels") + '" /></div>' +
-        '<div class="field"><label>Supply Split</label><select id="libSplit">' +
-          ["Yard All", "Owner Materials / Yard Labor", "Owner All"].map(function (s) {
-            return "<option" + (ex && ex.supplySplit === s ? " selected" : "") + ">" + s + "</option>";
-          }).join("") +
-        "</select></div>" +
-        '<div class="field" style="grid-column:1 / -1;"><label>Template Title *</label><input id="libTitle" type="text" value="' + esc(ex ? ex.title : "") + '" /></div>' +
-        '<div class="field" style="grid-column:1 / -1;"><label>Reusable Scope Text *</label><textarea id="libScope" rows="3">' + esc(ex ? ex.scopeText : "") + "</textarea></div>" +
-        '<div class="field" style="grid-column:1 / -1;"><label>Standards / Tags</label><input id="libTags" type="text" value="' + esc(ex ? ex.complianceTags : "ISO-9001") + '" /></div>' +
-      "</div>";
-
-    openUiModal(ex ? "Update Template" : "New Template", html, [{
-      label: ex ? "Save New Version" : "Save Template",
-      primary: true,
-      onClick: function () {
-        var code = (document.getElementById("libCode") || {}).value.trim();
-        var title = (document.getElementById("libTitle") || {}).value.trim();
-        var scopeText = (document.getElementById("libScope") || {}).value.trim();
-        if (!code || !title || !scopeText) return showBanner("Code, title, and scope text are required.", true);
-        var cur = loadLibStore();
-        if (ex) {
-          var target = cur.templates.find(function (t) { return t.id === ex.id; });
-          if (target) {
-            target.code = code; target.category = document.getElementById("libCat").value;
-            target.vesselPackage = document.getElementById("libPkg").value.trim() || "All Vessels";
-            target.supplySplit = document.getElementById("libSplit").value; target.title = title;
-            target.scopeText = scopeText; target.complianceTags = document.getElementById("libTags").value.trim();
-            target.version = (Number(target.version) || 1) + 1;
-          }
-        } else {
-          cur.templates.push({ id: uid("TPL"), code: code, version: 1, category: document.getElementById("libCat").value, vesselPackage: document.getElementById("libPkg").value.trim() || "All Vessels", supplySplit: document.getElementById("libSplit").value, title: title, scopeText: scopeText, complianceTags: document.getElementById("libTags").value.trim(), createdAt: new Date().toISOString() });
-        }
-        saveLibStore(cur); closeUiModal(); showBanner(ex ? "Template updated." : "Template saved.", false); enforce();
-      }
-    }]);
-  }
-
-  function copyTemplateToEvent(templateId) {
-    var evId = getActiveEventId(), st = getAppState(), tpl = loadLibStore().templates.find(function (t) { return t.id === templateId; });
-    if (!evId || !st || !tpl) return showBanner("Select an active docking event first.", true);
-    var ws = global.XerosWorkspaces ? global.XerosWorkspaces.getActiveWorkspace() : { jobPrefix: "J" };
-    var jobNumber = (ws.jobPrefix || "J") + "-" + String((st.jobs || []).filter(function (j) { return j.eventId === evId; }).length + 1).padStart(3, "0");
-    var job = { id: uid("JOB"), eventId: evId, jobNumber: jobNumber, revision: 1, category: tpl.category, equipmentTag: "", spaceId: "", title: tpl.title + (tpl.scopeText ? " — " + tpl.scopeText : ""), supplySplit: tpl.supplySplit || "Yard All", complianceTags: tpl.complianceTags || "", sourceRefs: [tpl.code + " v" + (tpl.version || 1)], internalEstimate: 0, awardedAmount: 0, scopeStatus: "Draft", executionStatus: "Planned", progressPct: 0, isBlocked: false, instructionsPdf: null };
-    st.jobs.push(job); st.jobRevisions.push(global.XerosLedger.snapshotJobRevision(job, [], [], "TEMPLATE"));
-    var sess = getSession();
-    global.XerosLedger.appendAuditRecord(st.auditLogs, { actorId: sess ? sess.loginId : "SYSTEM", role: getActiveRole(sess), entity: jobNumber, action: "COPY_FROM_LIBRARY", details: tpl.code });
-    try { localStorage.setItem(global.XerosWorkspaces.getWorkspaceStateKey(getWorkspaceId()), JSON.stringify(st)); } catch (e) {}
-    showBanner("Copied " + tpl.code + " as " + jobNumber + ".", false);
-    if (global.XerosApp) global.XerosApp.render();
-  }
-
   /* -------------------- Tender Clarifications & Addenda -------------------- */
   function buildClarificationsSection(sess, role, perms) {
     var evId = getActiveEventId(), store = loadLibStore(), isYard = role === "Shipyard and contractors", orgId = String((sess && sess.orgId) || "").trim().toLowerCase();
@@ -1035,7 +921,7 @@
     var ref = "CLQ-" + String(loadLibStore().clarifications.length + 1).padStart(3, "0");
     var singleSel = isYard ? " selected" : "";
     var orgVal = esc(isYard && sess ? sess.orgId : "");
-    var html = `<div class="form-grid"><div class="field"><label>Ref</label><input id="clRef" type="text" value="${esc(ref)}" /></div><div class="field"><label>Job #</label><input id="clJob" type="text" /></div><div class="field"><label>Visibility</label><select id="clVis"><option value="All Yards">All Yards</option><option value="Single Yard"${singleSel}>Single Yard</option></select></div><div class="field"><label>Yard</label><input id="clYard" type="text" value="${orgVal}" /></div><div class="field"><label>Due</label><input id="clDue" type="date" /></div><div class="field" style="grid-column:1/-1;"><label>Query *</label><textarea id="clQuery" rows="3"></textarea></div></div>`;
+    var html = '<div class="form-grid"><div class="field"><label>Ref</label><input id="clRef" type="text" value="' + esc(ref) + '" /></div><div class="field"><label>Job #</label><input id="clJob" type="text" /></div><div class="field"><label>Visibility</label><select id="clVis"><option value="All Yards">All Yards</option><option value="Single Yard"' + singleSel + '>Single Yard</option></select></div><div class="field"><label>Yard</label><input id="clYard" type="text" value="' + orgVal + '" /></div><div class="field"><label>Due</label><input id="clDue" type="date" /></div><div class="field" style="grid-column:1/-1;"><label>Query *</label><textarea id="clQuery" rows="3"></textarea></div></div>';
     openUiModal("Log Clarification", html, [{
       label: "Submit",
       primary: true,
@@ -1249,8 +1135,7 @@
       if (el) el.remove();
     });
 
-    if (hash === "scope" && (perms.routes || []).indexOf("scope") !== -1) root.appendChild(buildWorkLibrarySection(role, perms));
-    else if (hash === "tenders" && (perms.routes || []).indexOf("tenders") !== -1) root.appendChild(buildClarificationsSection(sess, role, perms));
+    if (hash === "tenders" && (perms.routes || []).indexOf("tenders") !== -1) root.appendChild(buildClarificationsSection(sess, role, perms));
     else if (hash === "execution" && (perms.routes || []).indexOf("execution") !== -1) root.appendChild(buildExecutionOpsSection(perms));
   }
 
