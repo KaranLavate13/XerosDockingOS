@@ -1,8 +1,8 @@
 /* Xeros Docking OS — Video Splash, Frame-Captured Logo, Favicon & Buffer Loader (xeros-bg.js)
    Full replacement for project root xeros-bg.js.
-   Plays output (1).mp4 on every refresh/launch (~3s), restores the rotating globe & marine
-   repair crest immediately, captures video frames safely for the logo/favicon, and keeps
-   the non-blocking background vector stage + live sync buffer indicator active. */
+   Plays output (1).mp4 cleanly on every refresh/launch (~3s) with no SVG crest behind it,
+   captures video frames safely for the logo/favicon, and keeps the non-blocking
+   background vector stage + live sync buffer indicator active. */
 
 (function (global) {
   "use strict";
@@ -245,9 +245,6 @@
       '<div class="xeros-splash-stage">' +
       '<div class="xeros-splash-emblem" id="xerosSplashEmblem">' +
       '<video id="xerosSplashVideo" autoplay muted playsinline loop preload="auto" style="width:100%;height:100%;object-fit:cover;display:block;"></video>' +
-      '<div id="xerosSplashCrestFallback" style="position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0.35;">' +
-      buildCrestSvg(188) +
-      "</div>" +
       "</div>" +
       '<div class="xeros-splash-wordmark">XEROS</div>' +
       '<div class="xeros-splash-caption">SHORE DOCKING COMMAND · OFFLINE VAULT</div>' +
@@ -256,11 +253,10 @@
     document.body.appendChild(overlay);
 
     var videoEl = document.getElementById("xerosSplashVideo");
-    var fallbackEl = document.getElementById("xerosSplashCrestFallback");
+    var emblemEl = document.getElementById("xerosSplashEmblem");
 
     if (videoEl) {
       videoEl.addEventListener("loadeddata", function () {
-        if (fallbackEl) fallbackEl.style.opacity = "0";
         captureFrameFromVideo(videoEl);
       });
       videoEl.addEventListener("timeupdate", function () {
@@ -270,7 +266,7 @@
       });
       attachVideoSources(videoEl, function () {
         if (videoEl && videoEl.parentNode) videoEl.parentNode.removeChild(videoEl);
-        if (fallbackEl) fallbackEl.style.opacity = "1";
+        if (emblemEl) emblemEl.innerHTML = buildCrestSvg(188);
         renderSvgBrandMark();
       });
     }
