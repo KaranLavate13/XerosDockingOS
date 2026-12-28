@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#e9eff4" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Xeros Docking OS</title>
+  <link id="xerosFavicon" rel="icon" type="image/svg+xml" href="" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="vendor/xlsx.full.min.js" onerror="(function(){if(typeof navigator==='undefined'||navigator.onLine!==false){var s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.async=true;document.head.appendChild(s);}})();"></script>
+</head>
+<body class="xeros-comfort-light">
+  <div id="xerosMeshBackdrop" aria-hidden="true"></div>
+
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="xeros-liquid-refract" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.010 0.015" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="3" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" id="xerosBrandMark" aria-label="Xeros Docking OS Logo"></div>
+      <div>
+        <div class="brand-title">XEROS DOCKING OPS</div>
+        <div class="brand-sub">Shore Dry-Docking Operations & Commercial Control</div>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="control-group hidden" id="workspaceGroup">
+        <label for="activeWorkspaceSelect">Workspace:</label>
+        <select id="activeWorkspaceSelect" aria-label="Active Workspace"></select>
+      </div>
+      <div class="control-group hidden" id="eventGroup">
+        <label for="activeEventSelect">Project:</label>
+        <select id="activeEventSelect" aria-label="Active Docking Project"></select>
+      </div>
+      <div class="control-group hidden" id="roleGroup">
+        <label for="activeRoleSelect">Role:</label>
+        <select id="activeRoleSelect" aria-label="Active Role"></select>
+      </div>
+      <button class="btn btn-sm xeros-sync-pill hidden" id="offlineQueueBtn" type="button" title="Connectivity & Database Sync Status">
+        <span class="xeros-sync-dot is-local" id="xerosSyncDot" aria-hidden="true"></span>
+        <span id="offlineQueueLabel">Local Mode · Ready</span>
+      </button>
+      <button class="btn btn-sm hidden" id="undoBtn" type="button" disabled>Undo</button>
+      <button class="btn btn-sm hidden" id="xerosManualBtn" type="button" title="Open Offline Operations Manual">Manual</button>
+      <button class="btn btn-primary btn-droplet btn-sm hidden" data-nav="connect" type="button">Database & Import</button>
+    </div>
+  </header>
+
+  <nav class="nav-bar hidden" id="mainNav" aria-label="Primary Navigation">
+    <button class="nav-tab active" data-nav="overview" type="button">Overview</button>
+    <button class="nav-tab" data-nav="vessels" type="button">Vessels & Dock Slots</button>
+    <button class="nav-tab" data-nav="scope" type="button">Scope & Job Specs</button>
+    <button class="nav-tab" data-nav="tenders" type="button">Tenders & Commercials</button>
+    <button class="nav-tab" data-nav="execution" type="button">Yard Execution & Quality</button>
+    <button class="nav-tab" data-nav="documents" type="button">Vault, Letterhead & Export</button>
+    <button class="nav-tab" data-nav="closeout" type="button">Closeout & Reports</button>
+    <button class="nav-tab" data-nav="connect" type="button">Data Connection & Import</button>
+  </nav>
+
+  <main class="container">
+    <div id="globalBanner" class="status-banner hidden" role="status" aria-live="polite">
+      <span id="globalBannerText"></span>
+      <button class="btn btn-sm" id="globalBannerDismiss" type="button">Dismiss</button>
+    </div>
+    <div id="viewRoot"></div>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle">Action</h3>
+        <button class="btn btn-sm" id="modalCloseBtn" type="button">Close</button>
+      </div>
+      <div id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <div id="xerosPortalRoot" aria-live="polite"></div>
+
+  <script src="xeros-core.js"></script>
+  <script src="xeros-docs.js"></script>
+  <script src="app.js"></script>
+  <script src="xeros-ui.js"></script>
+  <script src="xeros-map.js"></script>
+  <script src="xeros-bg.js"></script>
+</body>
+</html>
